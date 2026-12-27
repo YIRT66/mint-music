@@ -1,0 +1,5 @@
+{
+  "identifier": "lyrics",
+  "windows": ["lyrics", "mini"],
+  "permissions": ["core:window:allow-start-dragging", "core:window:allow-close"]
+}

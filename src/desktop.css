@@ -1,0 +1,183 @@
+.sidebar nav {
+  overscroll-behavior: contain;
+}
+@media (max-height: 720px) {
+  .sidebar .nav-item {
+    min-height: 39px;
+  }
+  .sidebar nav h3 {
+    margin-top: 11px;
+  }
+  .side-bottom {
+    gap: 1px;
+    margin: 7px 0 10px;
+  }
+  .side-top {
+    height: 68px;
+  }
+}
+.option-picker {
+  border: 0;
+  background: var(--panel);
+  max-width: 60%;
+  padding: 9px 14px;
+  border-radius: 12px;
+  cursor: pointer;
+  outline-offset: 3px;
+}
+.features h1 {
+  margin-bottom: 14px;
+}
+.settings.features > section {
+  border-bottom: 0;
+  padding: 16px 0;
+}
+.features h2 {
+  font-size: 17px;
+  margin-bottom: 13px;
+}
+.feature-list {
+  background: var(--panel);
+  border-radius: 22px;
+  overflow: hidden;
+}
+.feature-list > button {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  gap: 16px;
+  padding: 17px 21px;
+  font-size: 16px;
+  position: relative;
+  transition:
+    background 0.18s ease,
+    padding 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.feature-list > button:not(:last-child):after {
+  content: "";
+  height: 1px;
+  position: absolute;
+  bottom: 0;
+  left: 56px;
+  right: 18px;
+  background: var(--line);
+}
+.feature-list > button:hover:not(:disabled) {
+  background: var(--soft);
+  padding-left: 26px;
+}
+.feature-list .push {
+  color: var(--muted);
+}
+.immersive.exiting {
+  opacity: 0;
+  transform: translateY(22px) scale(0.974);
+  transition:
+    opacity 0.22s ease-in,
+    transform 0.26s cubic-bezier(0.4, 0, 0.4, 1);
+  pointer-events: none;
+}
+.playerbar {
+  transition:
+    background-color 0.28s ease,
+    border-color 0.28s ease;
+}
+.lyrics-window,
+.lyrics-window body,
+.lyrics-window #root {
+  height: 100%;
+  background: transparent !important;
+  overflow: hidden;
+}
+.floating-lyrics {
+  height: 100%;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  cursor: move;
+  padding: 28px 12px 8px;
+  transition: background 0.2s;
+  border-radius: 22px;
+}
+.floating-lyrics:hover {
+  background: #15151580;
+}
+.floating-line {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+  text-shadow:
+    0 1px 4px #000,
+    0 0 7px #000b;
+  line-height: 1.25;
+  animation: floating-in 0.32s ease-out;
+}
+.floating-line > * {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.floating-line span {
+  font-size: 0.58em;
+  font-weight: 500;
+  opacity: 0.88;
+  margin-top: 5px;
+}
+.floating-tools {
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.floating-tools button {
+  color: white;
+  padding: 6px 12px;
+  border-radius: 30px;
+}
+.floating-tools button:hover {
+  background: #ffffff30;
+}
+.floating-lyrics:hover .floating-tools,
+.floating-tools:focus-within {
+  opacity: 1;
+}
+.avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.auth textarea {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  resize: vertical;
+  min-height: 80px;
+  font: inherit;
+  padding: 12px;
+  border-radius: 13px;
+}
+.community-search {
+  max-width: 480px;
+  margin: 0 0 25px;
+}
+.community .albums {
+  row-gap: 34px;
+}
+.more-posts {
+  margin: 30px auto;
+  display: flex;
+}
+.actions-line {
+  flex-wrap: wrap;
+}
+@keyframes floating-in {
+  from {
+    transform: translateY(7px);
+    opacity: 0;
+  }
+}

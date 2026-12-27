@@ -1,0 +1,238 @@
+import { useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { Trash2 } from "lucide-react";
+import { useUI, Toggle } from "./ui";
+import { clearCache, storageStats } from "./cache";
+import { desktop } from "./platform";
+import { load, save } from "./core.mjs";
+
+export function useKeys(player, notify) {
+  const { prefs, update } = useUI();
+  const latest = useRef(player);
+  latest.current = player;
+  useEffect(() => {
+    if (!desktop || !prefs.globalKeys) return;
+    let active = true;
+    const off = listen("mint-shortcut", (e) => {
+      if (active) {
+        const p = latest.current;
+        if (e.payload) p.skip(e.payload);
+        else p.toggle();
+      }
+    });
+    invoke("global_keys", { enabled: true }).catch((e) => {
+      if (active) {
+        notify(String(e));
+        update({ globalKeys: false });
+      }
+    });
+    return () => {
+      active = false;
+      off.then((fn) => fn());
+      invoke("global_keys", { enabled: false }).catch(() => {});
+    };
+  }, [prefs.globalKeys, notify, update]);
+}
+export function CacheSettings({ notify }) {
+  const { t } = useUI();
+  const [stats, setStats] = useState(null),
+    [clearing, setClearing] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const read = () =>
+      storageStats().then((s) => {
+        if (active) setStats(s);
+      });
+    read();
+    const timer = setInterval(read, 6000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, []);
+  return (
+    <section>
+      <h2 data-section="cache">{t("缓存管理", "Cache")}</h2>
+      <Toggle
+        field="preloadAudio"
+        label={t("缓存可用的歌曲音频", "Cache eligible audio")}
+      />
+      <Toggle
+        field="preload"
+        label={t(
+          "预载歌单、封面和下一首",
+          "Preload playlists, artwork and next track",
+        )}
+      />
+      <div className="setting-line">
+        {t("音频缓存", "Audio cache")}
+        <span className="push">
+          {stats ? (stats.size / 1048576).toFixed(1) : "–"} MB / 512 MB
+        </span>
+      </div>
+      <div className="setting-line">
+        {t("资料和歌词", "Data and lyrics")}
+        <span className="push">
+          {stats?.count ?? "–"}
+          {t(" 项", " items")}
+        </span>
+      </div>
+      <button
+        className="secondary"
+        disabled={clearing}
+        onClick={async () => {
+          setClearing(true);
+          try {
+            await clearCache();
+            setStats(await storageStats());
+            notify(t("缓存已清理", "Cache cleared"));
+          } finally {
+            setClearing(false);
+          }
+        }}
+      >
+        <Trash2 size={17} />
+        {t("清理缓存", "Clear cache")}
+      </button>
+    </section>
+  );
+}
+export function Tools({ tool, submit }) {
+  const { t } = useUI();
+  const [error, setError] = useState(""),
+    [busy, setBusy] = useState(false);
+  const labels = {
+    browser: t("内置浏览器", "Browser"),
+    hotkeys: t("快捷键", "Shortcuts"),
+    ai: t("AI 引擎", "AI engine"),
+  };
+  const config = load("smart-search", {});
+  async function run(e) {
+    e.preventDefault();
+    setError("");
+    setBusy(true);
+    const values = Object.fromEntries(new FormData(e.currentTarget));
+    try {
+      if (tool === "browser") {
+        const url = new URL(values.address);
+        if (url.protocol !== "https:")
+          throw Error(t("仅支持 HTTPS 地址", "Use HTTPS"));
+        if (desktop) await invoke("open_browser", { address: url.href });
+        else window.open(url.href, "_blank", "noopener");
+      } else {
+        const query = await invoke("smart_search", values);
+        save("smart-search", {
+          model: values.model,
+          endpoint: values.endpoint,
+        });
+        submit(query);
+      }
+      if (tool === "browser") setError("");
+    } catch (err) {
+      setError(err.message || String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!labels[tool]) return null;
+  return (
+    <div className="settings tool-page">
+      <h1>{tool === "ai" ? t("智能找歌", "Smart search") : labels[tool]}</h1>
+      {tool === "hotkeys" ? (
+        <>
+          {[
+            [t("搜索", "Search"), "Ctrl + K"],
+            [t("播放或暂停", "Play / pause"), "Space"],
+            [t("切歌", "Change track"), "Ctrl + ← / →"],
+            [t("返回", "Back"), "Esc"],
+            [t("全屏播放", "Full screen"), "F11"],
+          ].map(([label, k]) => (
+            <div key={k} className="setting-line">
+              {label}
+              <kbd className="push">{k}</kbd>
+            </div>
+          ))}
+          {desktop && (
+            <>
+              <Toggle
+                label={t("全局快捷键", "Global shortcuts")}
+                field="globalKeys"
+              />
+              <p className="muted">Ctrl + Alt + ← / Space / →</p>
+            </>
+          )}
+        </>
+      ) : (
+        <form className="auth" onSubmit={run}>
+          {tool === "browser" ? (
+            <>
+              <label>
+                {t("在独立窗口浏览网页", "Browse in a separate window")}
+              </label>
+              <input
+                autoFocus
+                required
+                type="url"
+                name="address"
+                aria-label={t("网址", "URL")}
+                placeholder="https://"
+              />
+            </>
+          ) : (
+            <>
+              <label>{t("想听什么？", "What do you want to hear?")}</label>
+              <input
+                name="query"
+                required
+                maxLength={300}
+                placeholder={t("描述想找的歌曲", "Describe a song")}
+              />
+              <h2>{t("AI 引擎", "AI engine")}</h2>
+              <input
+                aria-label={t("接口地址", "API URL")}
+                name="endpoint"
+                type="url"
+                required
+                defaultValue={config.endpoint || "http://127.0.0.1:11434/v1"}
+              />
+              <input
+                name="model"
+                placeholder={t("模型名", "Model")}
+                required
+                defaultValue={config.model || ""}
+              />
+              <input
+                type="password"
+                name="apiKey"
+                autoComplete="off"
+                placeholder={t(
+                  "API 密钥，仅本次使用",
+                  "API key for this request",
+                )}
+              />
+              <p className="muted">
+                {t(
+                  "仅将这次描述发送到你填写的接口，不上传曲库。",
+                  "Only this query is sent to your chosen endpoint.",
+                )}
+              </p>
+            </>
+          )}
+          <button className="primary" disabled={busy}>
+            {busy
+              ? t("正在连接…", "Connecting…")
+              : tool === "browser"
+                ? t("打开", "Open")
+                : t("查找歌曲", "Find a song")}
+          </button>
+        </form>
+      )}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

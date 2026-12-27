@@ -1,0 +1,1798 @@
+import {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useCallback,
+} from "react";
+import {
+  ArrowDownToLine,
+  UsersRound,
+  TvMinimalPlay,
+  LayoutGrid,
+  Compass,
+  Radio,
+  Heart,
+  History,
+  FolderOpen,
+  Plus,
+  Settings2,
+  Music2,
+  ChevronLeft,
+  ChevronRight,
+  UserRound,
+  Play,
+  Pause,
+  Trash2,
+  LoaderCircle,
+  PanelLeft,
+  ListMusic,
+} from "lucide-react";
+import {
+  useUI,
+  Art,
+  Brand,
+  WindowButtons,
+  SourceSelect,
+  Icon,
+  Dialog,
+} from "./ui";
+import { Login, Policy, Platforms } from "./Account";
+import { useLyrics, useDesktopLyrics } from "./DesktopLyrics";
+import { Community, AccountTools, Publish } from "./Social";
+import { Tools, useKeys } from "./Tools";
+import { Settings } from "./Settings";
+import { ImportPage } from "./ImportPage";
+import { useMini } from "./MiniPlayer";
+import { win } from "./platform";
+import { Listening } from "./Listening";
+import { Features } from "./Features";
+import { api, hasSession, clearSession, desktop, localFiles } from "./platform";
+import {
+  sourceOf,
+  originals,
+  localRadio,
+  freshBatch,
+  paths,
+  unique,
+  remember,
+} from "./core.mjs";
+import {
+  beginCache,
+  bindCache,
+  clearCache,
+  cached,
+  providerKey,
+  saveSnapshot,
+  snapshot,
+  setPreload,
+  warmLists,
+  platformLibrary,
+  getPlaylist,
+  warmTrack,
+} from "./cache";
+import { useLibrary } from "./useLibrary";
+import { BiliPage, BiliListening } from "./BiliPage";
+import { parseBili, isBili } from "./bili.mjs";
+import { usePlayer } from "./usePlayer";
+import { SearchField, Results } from "./Search";
+import { useSearchIndex } from "./useSearch";
+const emptyTracks = [];
+import { TrackList, TrackActions, NewList, Home, Albums } from "./Library";
+import { Bar, Queue, Lyrics } from "./Playback";
+import { ArtistPage, AlbumPage, Browse } from "./Catalog";
+import { RadioPage } from "./Radio";
+import { setLocalNetease, usesLocalNetease, checkNetease } from "./netease";
+import { invalidateProvider } from "./cache";
+import { showSiteList } from "./MusicSite";
+import { designStyle, designInk } from "./PlayerDesign";
+import { usePlayerMotion } from "./usePlayerMotion";
+
+export function PlayerApp({ replay }) {
+  const { t, prefs, update, sourceLabel, reduced } = useUI(),
+    source = prefs.source,
+    online = source !== "local";
+  const [user, setUser] = useState(null),
+    [policy, setPolicy] = useState(false),
+    [auth, setAuth] = useState(false),
+    [verified, setVerified] = useState(false),
+    [connecting, setConnecting] = useState(true),
+    [connectionError, setConnectionError] = useState(null),
+    [statuses, setStatuses] = useState([]);
+  const [siteState, setSiteState] = useState("checking");
+  const [discoverError, setDiscoverError] = useState("");
+  const [sourceRetry, retrySource] = useState(0);
+  const playAfterCheck = useRef(null);
+  const cloudRows = useRef([]);
+  const selectedStatus = statuses.find((row) => row.id === source);
+  const sourceConnected = !!(
+    selectedStatus?.authenticated ?? selectedStatus?.connected
+  );
+  const netease = desktop && source === "netease";
+  const checking = netease && siteState === "checking";
+  const [nav, setNav] = useState([{ page: "home" }]),
+    [forward, setForward] = useState([]),
+    [query, setQuery] = useState(""),
+    [collapsed, collapse] = useState(false);
+  const entry = nav.at(-1);
+  const { page, data } = entry;
+  const positions = useRef(new WeakMap());
+  const [scanned, setScanned] = useState(false),
+    [files, setFiles] = useState([]),
+    [importing, setImporting] = useState(false),
+    [drawer, showQueue] = useState(false),
+    [lyrics, setLyrics] = useState(false),
+    [toast, setToast] = useState(""),
+    [menu, setMenu] = useState(null),
+    [create, setCreate] = useState(null),
+    [zoom, setZoom] = useState(false),
+    [deleting, setDeleting] = useState(false);
+  const [discover, setDiscover] = useState(null),
+    [radio, setRadio] = useState([]),
+    [loading, setLoading] = useState(false),
+    [failure, setFailure] = useState(""),
+    [opening, setOpening] = useState(false);
+  const noticeTimer = useRef(),
+    main = useRef(),
+    fileInput = useRef(),
+    generation = useRef(0),
+    round = useRef(0),
+    loadId = useRef(0),
+    filling = useRef(null),
+    statusId = useRef(0),
+    reconnectCount = useRef(0),
+    sessionId = useRef(0);
+  const owner = user?.id || "guest";
+  const notify = useCallback((msg) => {
+    setToast(String(msg));
+    clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setToast(""), 3800);
+  }, []);
+  useEffect(() => {
+    const onError = (e) => notify(e.detail);
+    window.addEventListener("mint-output-error", onError);
+    return () => window.removeEventListener("mint-output-error", onError);
+  }, [notify]);
+  const bili = useLibrary(owner, false, true, notify, "bilibili." + owner);
+  const [watch, setWatch] = useState(true);
+  const [listenList, setListenList] = useState(true);
+  const [biliQuery, setBiliQuery] = useState("");
+  const local = useLibrary("local", false, true, notify);
+  const cloud = useLibrary(owner, true, verified, notify);
+  const library = online ? cloud : local;
+  const { db, ready } = library;
+  const localTracks = useMemo(() => [...files, ...originals], [files]);
+  const available = useMemo(
+    () =>
+      !ready || (!online && !scanned)
+        ? null
+        : online
+          ? db.tracks.filter((track) => sourceOf(track) === source)
+          : localTracks,
+    [ready, online, db.tracks, source, localTracks, scanned],
+  );
+  const tracks = available || emptyTracks;
+  const search = useSearchIndex(
+    tracks,
+    ready ? db.playlists : emptyTracks,
+    owner + "." + source,
+  );
+  const index = useMemo(
+    () => new Map([...tracks, ...db.tracks].map((x) => [x.id, x])),
+    [tracks, db.tracks],
+  );
+  const fromIds = (ids) => ids.map((id) => index.get(id)).filter(Boolean);
+  const currentRows = fromIds(db.history).filter((x) => sourceOf(x) === source);
+  const likes = fromIds(db.liked).filter((x) => sourceOf(x) === source);
+  const player = usePlayer({
+    prefs,
+    t,
+    notify,
+    scope: online ? owner + "-" + source : "local",
+    available,
+    extend,
+    onListen: (track) => record(track, false),
+    onSkip: (track) => record(track, true),
+  });
+  const [deadline, setDeadline] = useState(0),
+    [exiting, setExiting] = useState(false);
+  const transition = useRef();
+  const [fullscreen, setFullscreen] = useState(false);
+  const changingScreen = useRef(false);
+  const animateLayout = usePlayerMotion(
+    reduced,
+    fullscreen,
+    lyrics,
+    listenList,
+    prefs.playerStyle,
+    drawer,
+  );
+  const [roomContainer, setRoomContainer] = useState(null);
+  async function toggleFullscreen(active = !fullscreen) {
+    if (changingScreen.current) return;
+    changingScreen.current = true;
+    animateLayout();
+    try {
+      if (active && !lyrics) showLyrics(true);
+      if (win) await win.setFullscreen(active);
+      else if (active) await document.documentElement.requestFullscreen();
+      else if (document.fullscreenElement) await document.exitFullscreen();
+      setFullscreen(active);
+    } catch (e) {
+      notify(e.message || String(e));
+    } finally {
+      changingScreen.current = false;
+    }
+  }
+  useEffect(() => {
+    const sync = () =>
+      setFullscreen(document.fullscreenElement === document.documentElement);
+    if (!win) document.addEventListener("fullscreenchange", sync);
+    return () => {
+      document.removeEventListener("fullscreenchange", sync);
+    };
+  }, []);
+  useEffect(() => {
+    const node = main.current;
+    if (!prefs.smoothScroll || reduced || !node) return;
+    let target = 0,
+      lastTick = 0,
+      frame = 0;
+    function tick(now) {
+      const d = target - node.scrollTop;
+      const elapsed = lastTick ? Math.min(50, now - lastTick) : 16;
+      lastTick = now;
+      const delta = d * (1 - Math.exp(-elapsed / 54));
+      if (Math.abs(d) < 1.5 || Math.abs(delta) < 0.5) {
+        node.scrollTop = target;
+        frame = 0;
+        lastTick = 0;
+        return;
+      }
+      node.scrollTop += delta;
+      frame = requestAnimationFrame(tick);
+    }
+    function wheel(e) {
+      if (
+        e.ctrlKey ||
+        e.shiftKey ||
+        Math.abs(e.deltaY) < 55 ||
+        e.deltaX ||
+        e.target.closest("input,textarea,.settings-nav,.import-toolbar")
+      )
+        return;
+      e.preventDefault();
+      target = Math.max(
+        0,
+        Math.min(
+          node.scrollHeight - node.clientHeight,
+          (frame ? target : node.scrollTop) +
+            e.deltaY * (e.deltaMode === 1 ? 16 : 1),
+        ),
+      );
+      if (!frame) frame = requestAnimationFrame(tick);
+    }
+    node.addEventListener("wheel", wheel, { passive: false });
+    return () => {
+      cancelAnimationFrame(frame);
+      node.removeEventListener("wheel", wheel);
+    };
+  }, [prefs.smoothScroll, reduced, entry]);
+
+  function showLyrics(open) {
+    if (!open && fullscreen) toggleFullscreen(false);
+    clearTimeout(transition.current);
+    if (!open && lyrics && !reduced) {
+      setExiting(true);
+      transition.current = setTimeout(() => {
+        setLyrics(false);
+        setExiting(false);
+      }, 260);
+    } else {
+      setExiting(false);
+      setLyrics(open);
+    }
+  }
+  useEffect(() => () => clearTimeout(transition.current), []);
+  useEffect(() => {
+    if (!deadline) return;
+    const timer = setTimeout(
+      () => {
+        player.audio.pause();
+        setDeadline(0);
+        notify(t("已定时暂停", "Playback paused"));
+      },
+      Math.max(0, deadline - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [deadline, player.audio, t, notify]);
+  function launch(feature) {
+    if (feature === "rooms" && !verified) {
+      connect();
+      return;
+    }
+    go(feature === "discover" ? "browse" : feature);
+  }
+  useEffect(() => {
+    setPreload(prefs.preload, prefs.preloadAudio);
+  }, [prefs.preload, prefs.preloadAudio]);
+  const warmSignature =
+    cloud.db.favoritePlaylists.map((p) => p.provider + ":" + p.id).join(",") +
+    "|" +
+    cloud.db.playlists.map((p) => p.id + "." + p.ids.length).join(",") +
+    "|" +
+    cloud.db.liked.length;
+  useEffect(() => {
+    if (!verified || !cloud.ready || !prefs.preload) return;
+    return warmLists(cloud.db, statuses, source);
+  }, [
+    verified,
+    cloud.ready,
+    statuses,
+    source,
+    prefs.preload,
+    owner,
+    warmSignature,
+  ]);
+  const selected =
+    online &&
+    sourceOf(player.current) === "local" &&
+    !player.queue.some(isBili);
+  const barTrack = selected
+    ? radio[0] || {
+        id: "",
+        title: sourceLabel(source),
+        artist: t("选择歌曲", "Select a song"),
+        provider: source,
+      }
+    : player.current;
+  const barPlayer = selected
+    ? {
+        ...player,
+        current: barTrack,
+        queue: radio,
+        radio: true,
+        changeQueue: setRadio,
+        toggle: playRadio,
+        skip: (delta) =>
+          radio.length
+            ? player.play(radio[delta > 0 ? 0 : radio.length - 1], radio, true)
+            : playRadio(),
+      }
+    : player;
+  const lyricsData = useLyrics(
+    barTrack,
+    !!barTrack.id && (lyrics || prefs.desktopLyrics),
+  );
+  useDesktopLyrics(barPlayer, lyricsData.lines, notify);
+  useKeys(barPlayer, notify);
+  const libraryOf = (track) =>
+    isBili(track) ? bili : sourceOf(track) === "local" ? local : cloud;
+  const activeLib = libraryOf(barTrack);
+  const listening = lyrics && isBili(barTrack);
+  function listenFull(full) {
+    setWatch(false);
+    showQueue(false);
+    showLyrics(true);
+    if (full && !fullscreen) toggleFullscreen(true);
+  }
+  function watchVideo() {
+    setWatch(true);
+    showQueue(false);
+    if (page === "bili") {
+      showLyrics(false);
+      openStage();
+    } else go("bili", "", true);
+  }
+  function rememberScroll() {
+    if (page === "bili")
+      positions.current.set(entry, main.current?.scrollTop || 0);
+  }
+  function openStage() {
+    if (entry.stage) {
+      main.current?.scrollTo({ top: 0, behavior: "instant" });
+      return;
+    }
+    rememberScroll();
+    setForward([]);
+    setNav((prev) => [...prev.slice(-45), { ...entry, stage: true }]);
+  }
+  const mini = useMini(
+    barPlayer,
+    activeLib.db.liked.includes(barTrack.id),
+    like,
+    notify,
+    fullscreen,
+  );
+  const titles = {
+    bili: t("哔哩哔哩", "Bilibili"),
+    community: t("薄荷社区", "Community"),
+    features: t("更多功能", "More features"),
+    home: t("发现", "Discover"),
+    radio: t("私人漫游", "Radio"),
+    liked: t("我喜欢的", "Liked songs"),
+    recent: t("最近播放", "Recently played"),
+    local: t("本地音乐", "Local music"),
+    settings: t("设置", "Settings"),
+    account: t("账号与音源", "Account & services"),
+    playlist: t("歌单", "Playlist"),
+    saved: t("收藏歌单", "Saved playlists"),
+  };
+  const currentList =
+    page === "playlist" ? db.playlists.find((l) => l.id === data) : null;
+  function go(page, data, stage = false) {
+    rememberScroll();
+    loadId.current++;
+    setOpening(false);
+    setForward([]);
+    setMenu(null);
+    showQueue(false);
+    showLyrics(false);
+    if (page === "local") {
+      changeSource("local");
+      return;
+    }
+    const next =
+      page === "bili"
+        ? {
+            page,
+            data,
+            stage: stage || !!parseBili(data),
+            view: { key: crypto.randomUUID() },
+          }
+        : { page, data };
+    setNav((prev) => [...prev.slice(-45), next]);
+  }
+  function navigateBack() {
+    if (nav.length < 2) return;
+    rememberScroll();
+    setForward((v) => [nav.at(-1), ...v]);
+    setNav(nav.slice(0, -1));
+  }
+  function navigateForward() {
+    if (forward.length) {
+      rememberScroll();
+      setNav([...nav, forward[0]]);
+      setForward(forward.slice(1));
+    }
+  }
+  useLayoutEffect(() => {
+    main.current?.scrollTo({
+      top: positions.current.get(entry) || 0,
+      behavior: "instant",
+    });
+    if (page === "bili") setBiliQuery(data || "");
+  }, [entry]);
+  function record(track, skipped) {
+    const target = libraryOf(track);
+    target.change((db) => {
+      const old = db.listenStats?.[track.id] || {};
+      const stats = {
+        ...old,
+        plays: (old.plays || 0) + (skipped ? 0 : 1),
+        skips: (old.skips || 0) + (skipped ? 1 : 0),
+        lastPlayed: Date.now(),
+      };
+      return remember(db, track, {
+        history: [
+          track.id,
+          ...db.history.filter((id) => id !== track.id),
+        ].slice(0, 500),
+        listenStats: { ...db.listenStats, [track.id]: stats },
+      });
+    });
+  }
+  function like(track) {
+    const target = libraryOf(track);
+    if (!target.ready) {
+      notify(t("曲库尚未就绪", "Library is not ready"));
+      return;
+    }
+    const remove = target.db.liked.includes(track.id);
+    target.change((db) =>
+      remember(db, track, {
+        liked: remove
+          ? db.liked.filter((id) => id !== track.id)
+          : [track.id, ...db.liked.filter((id) => id !== track.id)],
+      }),
+    );
+  }
+  function createList(track, name) {
+    const list = {
+      id: crypto.randomUUID(),
+      name,
+      ids: track ? [track.id] : [],
+    };
+    library.change((db) => {
+      const patch = { playlists: [...db.playlists, list] };
+      return track ? remember(db, track, patch) : { ...db, ...patch };
+    });
+    setCreate(null);
+    if (!track) go("playlist", list.id);
+    else notify(t("歌单已创建", "Playlist created"));
+  }
+  function add(list, track) {
+    library.change((db) =>
+      remember(db, track, {
+        playlists: db.playlists.map((p) =>
+          p.id === list.id
+            ? { ...p, ids: [...new Set([...p.ids, track.id])] }
+            : p,
+        ),
+      }),
+    );
+    setMenu(null);
+    notify(t("已添加到歌单", "Added to playlist"));
+  }
+  async function importMusic(files = [], remove = null, first = false) {
+    setImporting(true);
+    try {
+      const items = await localFiles({
+        pick: desktop && !first && !remove,
+        files,
+        remove,
+      });
+      if (remove) {
+        if (player.current.id === remove) player.stop();
+        else player.changeQueue(player.queue.filter((x) => x.id !== remove));
+        local.change((db) => ({
+          ...db,
+          liked: db.liked.filter((id) => id !== remove),
+          history: db.history.filter((id) => id !== remove),
+          playlists: db.playlists.map((p) => ({
+            ...p,
+            ids: p.ids.filter((id) => id !== remove),
+          })),
+        }));
+      }
+      setFiles(items);
+    } catch (e) {
+      notify(e.message || e);
+    } finally {
+      setImporting(false);
+      setScanned(true);
+    }
+  }
+  function pick() {
+    if (desktop) importMusic();
+    else fileInput.current.click();
+  }
+  async function refresh(localOnly = false) {
+    const version = sessionId.current,
+      request = ++statusId.current;
+    const valid = () =>
+      version === sessionId.current && request === statusId.current;
+    let rows = cloudRows.current;
+    if (!localOnly) {
+      try {
+        const result = await api("/v1/mobile/platforms");
+        if (!valid()) return;
+        if (!Array.isArray(result.platforms))
+          throw Error(t("无法读取平台列表", "Invalid service list"));
+        rows = cloudRows.current = result.platforms;
+        saveSnapshot("platforms", rows);
+      } catch (e) {
+        if (!valid()) return;
+        notify(e.message);
+      }
+    }
+    const remote = rows.find((row) => row.id === "netease");
+    const linked = remote?.authenticated ?? remote?.connected;
+    let local = false,
+      problem = "";
+    if (desktop && !linked) {
+      try {
+        local = await checkNetease();
+      } catch (e) {
+        problem = e.message;
+      }
+    }
+    if (!valid()) return;
+    if (usesLocalNetease() !== local) {
+      setLocalNetease(local);
+      await invalidateProvider("netease");
+      if (!valid()) return;
+    }
+    const result = local
+      ? [
+          ...rows.filter((row) => row.id !== "netease"),
+          {
+            id: "netease",
+            localSite: true,
+            authenticated: true,
+            connected: true,
+          },
+        ]
+      : rows;
+    setStatuses(result);
+    setSiteState(problem || "ready");
+    return result;
+  }
+  useEffect(() => {
+    if (!verified || !desktop) return;
+    const check = () => {
+      if (!usesLocalNetease() && siteState !== "checking") refresh(true);
+    };
+    const expired = () => {
+      setSiteState("checking");
+      refresh(true);
+    };
+    window.addEventListener("mint-netease-expired", expired);
+    window.addEventListener("focus", check);
+    return () => {
+      window.removeEventListener("mint-netease-expired", expired);
+      window.removeEventListener("focus", check);
+    };
+  }, [verified, owner, siteState]);
+  async function restoreSession(account) {
+    const id = ++sessionId.current;
+    cloudRows.current = [];
+    setSiteState("checking");
+    setAuth(false);
+    setConnectionError(null);
+    setConnecting(true);
+    try {
+      if (!account && !(await hasSession())) return;
+      if (id !== sessionId.current) return;
+      const last = await beginCache();
+      if (id !== sessionId.current) return;
+      if (account) {
+        bindCache(account);
+        setUser(account);
+      } else if (last) {
+        setUser(last);
+        snapshot("platforms").then((saved) => {
+          if (id === sessionId.current && saved && !cloudRows.current.length)
+            setStatuses(saved);
+        });
+      }
+      const [{ user: identity }, legal] = await Promise.all([
+        account ? { user: account } : api("/v1/auth/me"),
+        api("/v1/legal/status"),
+      ]);
+      if (id !== sessionId.current) return;
+      reconnectCount.current = 0;
+      bindCache(identity);
+      setUser(identity);
+      if (!legal.accepted) {
+        setPolicy(true);
+        return;
+      }
+      setVerified(true);
+      refresh();
+    } catch (e) {
+      if (id !== sessionId.current) return;
+      if (e.status === 401 && !e.failure) {
+        await Promise.all([clearSession(), clearCache(true)]);
+        if (id !== sessionId.current) return;
+        setUser(null);
+        setStatuses([]);
+        setVerified(false);
+        notify(e.message);
+      } else setConnectionError(e);
+    } finally {
+      if (id === sessionId.current) setConnecting(false);
+    }
+  }
+  async function logout() {
+    setConnectionError(null);
+    setConnecting(false);
+    sessionId.current++;
+    setPolicy(false);
+    player.stop();
+    await cloud.flush();
+    setVerified(false);
+    try {
+      await api("/v1/auth/logout", {});
+    } catch (e) {
+      notify(e.message);
+    }
+    await clearCache(true);
+    await clearSession();
+    setUser(null);
+    setStatuses([]);
+    changeSource("local");
+    setNav([{ page: "home" }]);
+  }
+  useEffect(() => {
+    importMusic([], null, true);
+    restoreSession();
+    return () => {
+      sessionId.current++;
+      generation.current++;
+      clearTimeout(noticeTimer.current);
+    };
+  }, []);
+  useEffect(() => {
+    if (!connectionError?.retryable) return;
+    const id = sessionId.current;
+    function reconnect() {
+      if (id === sessionId.current) restoreSession();
+    }
+    const timer =
+      reconnectCount.current < 3
+        ? setTimeout(reconnect, 5000 * 3 ** reconnectCount.current++)
+        : null;
+    window.addEventListener("online", reconnect);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("online", reconnect);
+    };
+  }, [connectionError]);
+  useEffect(() => {
+    if (!verified) return;
+    const generationAtLogin = sessionId.current;
+    async function expired() {
+      if (sessionId.current !== generationAtLogin) return;
+      const id = ++sessionId.current;
+      if (online) player.stop();
+      setVerified(false);
+      setPolicy(false);
+      setConnecting(true);
+      setStatuses([]);
+      setUser(null);
+      setMenu(null);
+      setNav([{ page: "home" }]);
+      setForward([]);
+      try {
+        await Promise.all([clearSession(), clearCache(true)]);
+      } catch (e) {
+        notify(e.message || String(e));
+      }
+      if (id !== sessionId.current) return;
+      setConnecting(false);
+      setAuth(true);
+      notify(
+        t("登录已过期，请重新登录", "Session expired. Please sign in again."),
+      );
+    }
+    window.addEventListener("mint-session-expired", expired);
+    return () => window.removeEventListener("mint-session-expired", expired);
+  }, [verified, online, owner, t]);
+  function connect() {
+    if (connecting) return;
+    if (connectionError) {
+      reconnectCount.current = 0;
+      restoreSession();
+    } else if (!user) setAuth(true);
+    else if (verified) go("account");
+  }
+  function selectedNeteaseLinked() {
+    return statuses.some(
+      (row) => row.id === "netease" && (row.authenticated ?? row.connected),
+    );
+  }
+  function retryRadio() {
+    if (netease && !sourceConnected && verified) {
+      setSiteState("checking");
+      refresh();
+    } else refreshRadio();
+  }
+  function changeSource(id) {
+    playAfterCheck.current = null;
+    if (id === "netease" && desktop && verified) {
+      if (siteState !== "checking" && !selectedNeteaseLinked()) {
+        setSiteState("checking");
+        refresh(true);
+      }
+      if (id === source) retrySource((v) => v + 1);
+    }
+    loadId.current++;
+    setOpening(false);
+    setMenu(null);
+    showLyrics(false);
+    update({ source: id });
+    setQuery("");
+    if (id !== source || isBili(player.current)) player.stop();
+    setNav(
+      id === "local"
+        ? [{ page: "home" }, { page: "local" }]
+        : [{ page: "home" }],
+    );
+    main.current?.scrollTo(0, 0);
+    setForward([]);
+    setFailure("");
+    showQueue(false);
+  }
+  async function refreshRadio(reset = false) {
+    const version = ++generation.current;
+    filling.current = null;
+    setDiscoverError("");
+    setFailure("");
+    if (reset) {
+      setDiscover(null);
+      setRadio([]);
+      round.current = 0;
+    } else round.current++;
+    if (!online) {
+      setRadio(localRadio(localTracks, local.db, round.current));
+      setLoading(false);
+      return;
+    }
+    if (!verified || !ready) {
+      setLoading(false);
+      return;
+    }
+    if (checking) {
+      setLoading(true);
+      return;
+    }
+    if (netease && !sourceConnected) {
+      playAfterCheck.current = null;
+      setLoading(false);
+      setFailure(
+        siteState !== "ready"
+          ? siteState
+          : t(
+              "请在账号与音源中登录网易云音乐",
+              "Sign in to NetEase Music in Accounts",
+            ),
+      );
+      return;
+    }
+    setLoading(true);
+    const a = cached(
+      providerKey(source, "discover"),
+      () => api(paths.discover(source)),
+      300000,
+      false,
+    ).then((d) => {
+      if (generation.current === version) setDiscover(d);
+    });
+    const b = cached(
+      providerKey(source, "radio"),
+      () => api(paths.recommend(source, round.current)),
+      120000,
+      !reset,
+    ).then(({ music }) => {
+      if (generation.current !== version) return;
+      const next = freshBatch(music || [], reset ? [] : radio);
+      const batch = next.length ? next : freshBatch(music || []);
+      setRadio(batch);
+      if (playAfterCheck.current === source && batch.length) {
+        playAfterCheck.current = null;
+        player.play(batch[0], batch, true);
+      }
+      if (reset && prefs.preload && batch[0]) warmTrack(batch[0]);
+      if (!music?.length)
+        setFailure(t("这个音源暂时没有漫游曲目", "No radio tracks available"));
+    });
+    // 榜单独立刷新，网络慢时不阻塞漫游，也不覆盖歌曲的错误信息。
+    a.catch((e) => {
+      if (generation.current === version) setDiscoverError(e.message);
+    });
+    try {
+      await b;
+    } catch (error) {
+      if (generation.current === version) setFailure(error.message);
+    } finally {
+      if (generation.current === version) {
+        playAfterCheck.current = null;
+        setLoading(false);
+      }
+    }
+  }
+  useEffect(() => {
+    refreshRadio(true);
+  }, [
+    source,
+    verified,
+    ready,
+    localTracks,
+    owner,
+    sourceConnected,
+    selectedStatus?.localSite,
+    netease ? siteState : null,
+    sourceRetry,
+  ]);
+  useEffect(() => {
+    loadId.current++;
+    setOpening(false);
+    if (sourceOf(player.current) !== source) player.stop();
+    setMenu(null);
+    setCreate(null);
+  }, [source, owner]);
+  function extend(list) {
+    if (!online || sourceOf(list[0]) !== source) return;
+    if (filling.current) return filling.current;
+    const id = generation.current,
+      first = list[0]?.id;
+    filling.current = (async () => {
+      for (let i = 0; i < 2; i++) {
+        const { music } = await api(paths.recommend(source, ++round.current));
+        if (
+          id !== generation.current ||
+          first !== player.queueRef.current[0]?.id
+        )
+          return [];
+        const batch = freshBatch(music || [], player.queueRef.current);
+        if (batch.length) {
+          const next = [...player.queueRef.current, ...batch];
+          player.changeQueue(next);
+          setRadio(next);
+          return batch;
+        }
+      }
+      return [];
+    })()
+      .catch((e) => {
+        if (id === generation.current) notify(e.message);
+        return [];
+      })
+      .finally(() => {
+        if (id === generation.current) filling.current = null;
+      });
+    return filling.current;
+  }
+  function playRadio() {
+    if (
+      netease &&
+      verified &&
+      (checking || !ready || (loading && !radio.length))
+    ) {
+      playAfterCheck.current = source;
+      return;
+    }
+    if (netease && verified && !sourceConnected && siteState !== "ready") {
+      playAfterCheck.current = source;
+      retryRadio();
+      return;
+    }
+    if (!ready && online) {
+      connect();
+      return;
+    }
+    if (!radio.length) {
+      if (
+        online &&
+        verified &&
+        !statuses.find(
+          (item) =>
+            item.id === source && (item.authenticated ?? item.connected),
+        )
+      ) {
+        go("account");
+        return;
+      }
+      playAfterCheck.current = source;
+      refreshRadio();
+      return;
+    }
+    if (player.radio && radio.some((t) => t.id === player.current.id)) {
+      player.toggle();
+      return;
+    }
+    player.play(radio[0], radio, true);
+  }
+  async function openList(item) {
+    if (
+      item.site &&
+      !(item.provider === "netease" && selectedNeteaseLinked())
+    ) {
+      try {
+        await showSiteList(item);
+      } catch (e) {
+        notify(e.message || String(e));
+      }
+      return;
+    }
+    if (item.ids) {
+      go("playlist", item.id);
+      return;
+    }
+    if (item.music?.length) {
+      go("collection", item);
+      return;
+    }
+    const id = ++loadId.current;
+    setOpening(true);
+    try {
+      const result = await getPlaylist(item, item.provider || source);
+      if (id === loadId.current)
+        go("collection", { ...item, music: result.music || [] });
+    } catch (e) {
+      if (id === loadId.current) notify(e.message);
+    } finally {
+      if (id === loadId.current) setOpening(false);
+    }
+  }
+  async function platformLists(provider) {
+    const id = ++loadId.current;
+    setOpening(true);
+    try {
+      const { items } = await platformLibrary(provider);
+      if (id === loadId.current) {
+        update({ source: provider });
+        go("platform", { items, name: sourceLabel(provider) });
+      }
+    } catch (e) {
+      notify(e.message);
+    } finally {
+      if (id === loadId.current) setOpening(false);
+    }
+  }
+  function submit(term) {
+    if (page === "bili" || parseBili(term)) {
+      setBiliQuery(term);
+      go("bili", term);
+      return;
+    }
+    setQuery(term);
+    go("search", term);
+  }
+  function openArtist(track) {
+    if (isBili(track)) {
+      setBiliQuery(track.artist);
+      go("bili", track.artist);
+      return;
+    }
+    if (track?.artist) go("artist", track);
+  }
+  function openAlbum(item) {
+    if (item?.name) go("album", item);
+  }
+  function renderTracks(rows, isRadio = false, playRows = rows) {
+    return (
+      <TrackList
+        rows={rows}
+        playRows={playRows}
+        player={player}
+        db={db}
+        like={like}
+        onMenu={setMenu}
+        radio={isRadio}
+        onArtist={openArtist}
+        onAlbum={openAlbum}
+      />
+    );
+  }
+  useEffect(() => {
+    function keydown(e) {
+      if (
+        e.defaultPrevented ||
+        document.querySelector("dialog[open],.track-popover") ||
+        e.target.closest(
+          "input,textarea,select,[contenteditable],[role=listbox],[role=combobox]",
+        )
+      )
+        return;
+      if (document.fullscreenElement?.classList.contains("bili-picture")) {
+        if (e.key === "Escape" || e.key === "F11") {
+          e.preventDefault();
+          document.exitFullscreen().catch(() => {});
+        }
+        if (e.code === "Space" && !e.target.closest("button")) {
+          e.preventDefault();
+          player.toggle();
+        }
+        return;
+      }
+      if (e.key === "F11") {
+        const movie = document.querySelector(".bili-picture video");
+        if (movie && !lyrics) {
+          e.preventDefault();
+          movie.parentElement.requestFullscreen().catch(() => {});
+          return;
+        }
+        e.preventDefault();
+        if (isBili(barTrack) && !lyrics) listenFull(true);
+        else toggleFullscreen();
+        return;
+      }
+      if (e.key === "Escape") {
+        if (drawer) showQueue(false);
+        else if (fullscreen) toggleFullscreen(false);
+        else if (lyrics) showLyrics(false);
+        else navigateBack();
+      }
+      if (e.code === "Space" && !e.target.closest("button")) {
+        e.preventDefault();
+        barPlayer.toggle();
+      }
+      if (e.ctrlKey && ["ArrowLeft", "ArrowRight"].includes(e.key)) {
+        e.preventDefault();
+        barPlayer.skip(e.key === "ArrowLeft" ? -1 : 1);
+      }
+    }
+    document.addEventListener("keydown", keydown);
+    return () => document.removeEventListener("keydown", keydown);
+  });
+  function navButton(id, I, count) {
+    return (
+      <button
+        title={titles[id]}
+        className={"nav-item " + (page === id ? "active" : "")}
+        onClick={() => go(id)}
+      >
+        <I />
+        <span>{titles[id]}</span>
+        {!!count && <small>{count}</small>}
+      </button>
+    );
+  }
+  function content() {
+    if (page === "bili")
+      return (
+        <BiliPage
+          key={owner + entry.view.key}
+          view={entry.view}
+          stage={entry.stage}
+          openStage={openStage}
+          previous={nav.at(-2)}
+          back={navigateBack}
+          term={data || ""}
+          {...{ player, like, bili, watch, setWatch, notify }}
+          listenFull={listenFull}
+          search={(v) => {
+            setBiliQuery(v);
+            go("bili", v);
+          }}
+        />
+      );
+    if (page === "artist")
+      return (
+        <ArtistPage
+          key={data.artist}
+          track={data}
+          {...{ tracks, renderTracks, player, openAlbum, owner }}
+        />
+      );
+    if (page === "album")
+      return (
+        <AlbumPage
+          item={data}
+          {...{ tracks, renderTracks, player, openArtist }}
+        />
+      );
+    if (page === "browse")
+      return (
+        <Browse
+          {...{ tracks, owner, openArtist, openAlbum }}
+          search={() => document.querySelector(".search input")?.focus()}
+        />
+      );
+    if (page === "home")
+      return (
+        <Home
+          {...{
+            radio,
+            online,
+            playRadio,
+            player,
+            discover,
+            renderTracks,
+            openList,
+            go,
+            ready,
+            loading,
+          }}
+          refresh={retryRadio}
+          pending={connecting || !!connectionError || !!user}
+          problem={failure || discoverError}
+          login={connect}
+          homeRows={radio}
+        />
+      );
+    if (page === "radio")
+      return (
+        <RadioPage
+          tracks={radio}
+          {...{
+            player,
+            db,
+            like,
+            loading,
+            failure,
+            connect,
+            ready,
+            renderTracks,
+          }}
+          refresh={retryRadio}
+        />
+      );
+    if (page === "community")
+      return (
+        <Community
+          ready={verified && cloud.ready}
+          connect={connect}
+          go={(page, item) => {
+            if (item.music?.length && source === "local")
+              update({ source: sourceOf(item.music[0]) });
+            go(page, item);
+          }}
+        />
+      );
+    if (page === "features") return <Features launch={launch} />;
+    if (page === "library")
+      return (
+        <ImportPage
+          key={owner + ":" + (data?.provider || "default")}
+          initialProvider={data?.provider}
+          initialScope={data?.scope}
+          {...{
+            library,
+            cloud,
+            go,
+            verified,
+            statuses,
+            connect,
+            notify,
+            owner,
+            pick,
+          }}
+          tracks={unique([...tracks, ...db.tracks])}
+          openImported={(provider, id) => {
+            if (provider !== source) {
+              player.stop();
+              update({ source: provider });
+            }
+            go(id ? "playlist" : "liked", id);
+          }}
+        />
+      );
+    if (page === "rooms") return <div ref={setRoomContainer} />;
+    if (page === "ai" || page === "browser")
+      return <Tools tool={page} submit={submit} />;
+    if (page === "account" || page === "settings") {
+      const account = (
+        <div className="account-page">
+          <h1>{titles.account}</h1>
+          <section>
+            {user && verified ? (
+              <Platforms
+                {...{ user, logout, statuses, refresh, notify, changeSource }}
+                onOpen={platformLists}
+                onImport={(provider) =>
+                  go("library", { provider, scope: "liked" })
+                }
+                onSiteLists={(data) => go("platform", data)}
+              />
+            ) : (
+              <div className="account-guest">
+                <img src="/mint.png" alt="" />
+                <h2>{t("薄荷音乐", "Mint Music")}</h2>
+                <p>
+                  {t(
+                    "登录后同步喜欢的歌曲、歌单和播放记录",
+                    "Sign in to sync your library and history",
+                  )}
+                </p>
+                <button
+                  className="primary"
+                  disabled={connecting}
+                  onClick={connect}
+                >
+                  {connecting
+                    ? t("正在连接…", "Connecting…")
+                    : t("登录薄荷音乐", "Sign in")}
+                </button>
+              </div>
+            )}
+          </section>
+          {verified && user && (
+            <AccountTools
+              initial={data}
+              {...{ user, notify }}
+              setUser={(value) => {
+                bindCache(value);
+                setUser(value);
+              }}
+            />
+          )}
+        </div>
+      );
+      return page === "account" ? (
+        account
+      ) : (
+        <Settings
+          {...{
+            account,
+            deadline,
+            setDeadline,
+            notify,
+            mini,
+            replay,
+            changeSource,
+          }}
+          player={barPlayer}
+          initial={data}
+          zoom={() => setZoom(true)}
+          showLyrics={() => showLyrics(true)}
+        />
+      );
+    }
+    if (page === "search")
+      return (
+        <Results
+          term={data}
+          {...{ search, renderTracks, openList, ready, openArtist, openAlbum }}
+          login={connect}
+        />
+      );
+    if (page === "platform" || page === "saved") {
+      const items =
+        data?.items ||
+        db.favoritePlaylists.filter((item) => item.provider === source);
+      return (
+        <>
+          <h1 className="page-title">{data?.name || titles.saved}</h1>
+          {items.length ? (
+            <Albums items={items} open={openList} />
+          ) : (
+            <div className="empty">
+              {t("还没有收藏歌单", "No saved playlists")}
+            </div>
+          )}
+        </>
+      );
+    }
+    const rows =
+      page === "liked"
+        ? likes
+        : page === "recent"
+          ? currentRows
+          : page === "local"
+            ? localTracks
+            : page === "playlist"
+              ? fromIds(currentList?.ids || [])
+              : data?.music || [];
+    const title = currentList?.name || data?.name || titles[page];
+    const cover = data?.cover ? data : rows[0];
+    const saved = db.favoritePlaylists.some(
+      (p) => p.id === data?.id && p.provider === source,
+    );
+    return (
+      <>
+        <div className="collection">
+          {cover ? (
+            <Art track={cover} />
+          ) : (
+            <div className="blank-art">
+              <Music2 />
+            </div>
+          )}
+          <div>
+            <h1>{title}</h1>
+            <p>
+              {rows.length}
+              {t(" 首歌曲", " tracks")}
+            </p>
+            <div className="actions-line">
+              {!!rows.length && (
+                <button
+                  className="primary"
+                  onClick={() => player.play(rows[0], rows)}
+                >
+                  <Play size={16} fill="currentColor" />
+                  {t("播放全部", "Play all")}
+                </button>
+              )}
+              {page === "liked" && verified && (
+                <button
+                  className="secondary"
+                  onClick={() =>
+                    go("library", {
+                      provider: online ? source : undefined,
+                      scope: "liked",
+                    })
+                  }
+                >
+                  <ArrowDownToLine size={16} />
+                  {t("从平台导入", "Import from service")}
+                </button>
+              )}
+              {page === "local" && (
+                <button
+                  className="secondary"
+                  disabled={importing}
+                  onClick={pick}
+                >
+                  <Plus size={17} />
+                  {importing
+                    ? t("正在导入", "Importing")
+                    : t("导入音乐", "Import music")}
+                </button>
+              )}
+
+              {currentList && (
+                <Icon
+                  label={t("删除歌单", "Delete playlist")}
+                  onClick={() => setDeleting(true)}
+                >
+                  <Trash2 />
+                </Icon>
+              )}
+              {online && currentList && rows.length > 0 && (
+                <Publish list={currentList} tracks={rows} notify={notify} />
+              )}
+              {data?.community && data.owned && (
+                <Publish
+                  list={data}
+                  withdraw
+                  notify={notify}
+                  done={() => go("community")}
+                />
+              )}
+              {data?.community && rows.length > 0 && (
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    const list = {
+                      id: crypto.randomUUID(),
+                      name: data.name,
+                      ids: rows.map((x) => x.id),
+                    };
+                    cloud.change((db) => ({
+                      ...db,
+                      playlists: [...db.playlists, list],
+                      tracks: unique([...db.tracks, ...rows]),
+                    }));
+                    notify(t("已保存到我的歌单", "Saved to playlists"));
+                  }}
+                >
+                  <Plus size={17} />
+                  {t("保存为歌单", "Save a copy")}
+                </button>
+              )}
+              {page === "collection" && data.id && !data.community && (
+                <button
+                  className="secondary"
+                  onClick={() =>
+                    library.change((db) => ({
+                      ...db,
+                      favoritePlaylists: saved
+                        ? db.favoritePlaylists.filter(
+                            (p) => p.id !== data.id || p.provider !== source,
+                          )
+                        : [
+                            ...db.favoritePlaylists,
+                            { ...data, provider: source, music: undefined },
+                          ],
+                    }))
+                  }
+                >
+                  <Heart size={17} fill={saved ? "currentColor" : "none"} />
+                  {saved ? t("已收藏", "Saved") : t("收藏", "Save")}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {!ready && online ? (
+          <div className="empty">
+            <button className="primary" onClick={connect}>
+              {t("登录并连接音源", "Sign in and connect")}
+            </button>
+          </div>
+        ) : rows.length ? (
+          renderTracks(rows)
+        ) : (
+          <div className="empty">
+            {loading || importing ? (
+              <LoaderCircle className="loading" />
+            ) : (
+              t("这里还没有歌曲", "No tracks yet")
+            )}
+          </div>
+        )}
+      </>
+    );
+  }
+  return (
+    <main
+      style={designStyle(prefs)}
+      data-player-ink={designInk(prefs)}
+      data-line-align={prefs.lyricAlign}
+      className={
+        "shell " +
+        (collapsed ? "collapsed" : "") +
+        (fullscreen ? " theatre" : "")
+      }
+    >
+      <aside className="sidebar">
+        <div className="side-top" data-tauri-drag-region="">
+          <Brand />
+        </div>
+        <nav>
+          {navButton("home", Compass)}
+          {navButton("radio", Radio)}
+          {navButton("bili", TvMinimalPlay)}
+          {navButton("community", UsersRound)}
+          <h3>{t("我的音乐", "Library")}</h3>
+          {navButton("liked", Heart, likes.length)}
+          {navButton("recent", History)}
+          {navButton("local", FolderOpen)}
+          {online && navButton("saved", ListMusic)}
+          <h3>
+            {t("我的歌单", "Playlists")}
+            <Icon
+              className="push"
+              label={t("导入歌单", "Import playlists")}
+              onClick={() => go("library")}
+            >
+              <ArrowDownToLine />
+            </Icon>
+            <Icon
+              label={t("新建歌单", "New playlist")}
+              onClick={() => (ready ? setCreate({}) : connect())}
+            >
+              <Plus />
+            </Icon>
+          </h3>
+          {db.playlists.map((list) => (
+            <button
+              key={list.id}
+              className={
+                "nav-item " + (currentList?.id === list.id ? "active" : "")
+              }
+              onClick={() => go("playlist", list.id)}
+            >
+              <Art track={list.customCover ? list : index.get(list.ids[0])} />
+              <span>{list.name}</span>
+            </button>
+          ))}
+          {!db.playlists.length && (
+            <button
+              className="nav-item new-list"
+              onClick={() => (ready ? setCreate({}) : connect())}
+            >
+              <Plus />
+              <span>{t("新建歌单", "New playlist")}</span>
+            </button>
+          )}
+        </nav>
+        <div className="side-bottom">
+          {navButton("features", LayoutGrid)}
+          {navButton("settings", Settings2)}
+          <button className="profile" onClick={connect}>
+            {user?.avatar ? (
+              <img src={user.avatar} alt="" />
+            ) : (
+              <div>
+                <UserRound />
+              </div>
+            )}
+            <span>
+              {user?.displayName || user?.username || t("登录账号", "Sign in")}
+            </span>
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      </aside>
+      <div className="workspace">
+        <header className="topbar" data-tauri-drag-region="">
+          <Icon
+            label={t("切换侧栏", "Toggle sidebar")}
+            onClick={() => collapse(!collapsed)}
+          >
+            <PanelLeft />
+          </Icon>
+          <Icon
+            label={t("后退", "Back")}
+            disabled={nav.length < 2}
+            onClick={navigateBack}
+          >
+            <ChevronLeft />
+          </Icon>
+          <Icon
+            label={t("前进", "Forward")}
+            disabled={!forward.length}
+            onClick={navigateForward}
+          >
+            <ChevronRight />
+          </Icon>
+          <SearchField
+            bili={page === "bili"}
+            query={page === "bili" ? biliQuery : query}
+            changeQuery={page === "bili" ? setBiliQuery : setQuery}
+            submit={submit}
+            tracks={tracks}
+            search={search}
+            recent={currentRows}
+            play={player.play}
+            openList={openList}
+            owner={owner}
+            enabled={verified && page !== "bili"}
+          />
+          <div className="grow" data-tauri-drag-region="" />
+          <SourceSelect
+            value={page === "bili" ? "bilibili" : source}
+            onChange={changeSource}
+            onBili={() => go("bili")}
+          />
+          <WindowButtons />
+        </header>
+        <div className="viewport" ref={main}>
+          <div
+            key={
+              page +
+              String(data?.albumId || data?.name || data?.id || data || "") +
+              source
+            }
+            className="page"
+          >
+            {connectionError && (
+              <div className="failure">
+                {connectionError.message}
+                <button className="link" onClick={connect}>
+                  {t("重新连接", "Reconnect")}
+                </button>
+              </div>
+            )}
+            {library.error && (
+              <div className="failure">
+                {library.error}
+                <button className="link" onClick={library.retry}>
+                  {t("重试", "Retry")}
+                </button>
+              </div>
+            )}
+            {content()}
+          </div>
+        </div>
+      </div>
+      {listening ? (
+        <BiliListening
+          player={barPlayer}
+          close={() => showLyrics(false)}
+          exiting={exiting}
+          fullscreen={fullscreen}
+          toggleFullscreen={() => toggleFullscreen()}
+          list={listenList}
+          toggleList={() => setListenList((v) => !v)}
+          watchVideo={watchVideo}
+        />
+      ) : (
+        lyrics && (
+          <Lyrics
+            player={barPlayer}
+            openArtist={openArtist}
+            fullscreen={fullscreen}
+            toggleFullscreen={() => toggleFullscreen()}
+            lyricsData={lyricsData}
+            exiting={exiting}
+            close={() => showLyrics(false)}
+          />
+        )
+      )}
+      {drawer && <Queue player={barPlayer} close={() => showQueue(false)} />}
+      <Bar
+        player={barPlayer}
+        openArtist={openArtist}
+        liked={activeLib.db.liked.includes(barTrack.id)}
+        like={(track) => (track.id ? like(track) : playRadio())}
+        lyrics={lyrics}
+        queue={listening ? listenList : drawer}
+        watchVideo={watchVideo}
+        showLyrics={() => {
+          if (isBili(barTrack)) {
+            if (lyrics && !exiting) showLyrics(false);
+            else listenFull(false);
+            return;
+          }
+          if (selected) {
+            playRadio();
+            if (!radio.length) return;
+          }
+          showQueue(false);
+          showLyrics(!lyrics || exiting);
+        }}
+        showQueue={() =>
+          listening
+            ? setListenList((v) => !v)
+            : selected && !radio.length
+              ? playRadio()
+              : showQueue(!drawer)
+        }
+      />
+      {verified && (
+        <Listening
+          key={owner}
+          container={roomContainer}
+          close={() => go("rooms")}
+          {...{ player, notify, source, changeSource, owner }}
+        />
+      )}
+      {auth && (
+        <Login onClose={() => setAuth(false)} onSuccess={restoreSession} />
+      )}
+      {policy && (
+        <Policy
+          close={logout}
+          accept={async (proof) => {
+            await api("/v1/legal/accept", proof);
+            setVerified(true);
+            setPolicy(false);
+            refresh();
+          }}
+        />
+      )}
+      {menu && (
+        <TrackActions
+          {...menu}
+          db={db}
+          player={player}
+          like={like}
+          close={() => setMenu(null)}
+          add={add}
+          create={createList}
+          remove={(track) => importMusic([], track.id)}
+          fromList={currentList}
+          removeFromList={(track) =>
+            library.change((db) => ({
+              ...db,
+              playlists: db.playlists.map((l) =>
+                l.id === currentList.id
+                  ? { ...l, ids: l.ids.filter((id) => id !== track.id) }
+                  : l,
+              ),
+            }))
+          }
+        />
+      )}
+      {create && (
+        <NewList
+          onClose={() => setCreate(null)}
+          onSave={(name) => createList(create.track, name)}
+        />
+      )}
+      {deleting && currentList && (
+        <Dialog
+          title={t("删除歌单？", "Delete playlist?")}
+          onClose={() => setDeleting(false)}
+        >
+          <p>{currentList.name}</p>
+          <button
+            className="primary"
+            onClick={() => {
+              library.change((db) => ({
+                ...db,
+                playlists: db.playlists.filter((l) => l.id !== currentList.id),
+              }));
+              setDeleting(false);
+              go("home");
+            }}
+          >
+            {t("删除", "Delete")}
+          </button>
+        </Dialog>
+      )}
+      {zoom && (
+        <Dialog
+          className="zoom"
+          title={t("版本截图", "Screenshot")}
+          onClose={() => setZoom(false)}
+        >
+          <img src="/art/desktop.webp" alt="Mint Music 2.3" />
+        </Dialog>
+      )}
+      {opening && (
+        <div className="toast">
+          <LoaderCircle className="loading" />
+        </div>
+      )}
+      {(toast || player.problem) && (
+        <div role="status" className="toast">
+          {toast || player.problem}
+          {!toast && player.problem && (
+            <button onClick={player.toggle}>{t("重试", "Retry")}</button>
+          )}
+        </div>
+      )}
+      <input
+        ref={fileInput}
+        hidden
+        type="file"
+        accept="audio/*,.flac,.m4a,.opus"
+        multiple
+        onChange={(e) => {
+          const files = Array.from(e.target.files);
+          if (files.length) importMusic(files);
+          e.target.value = "";
+        }}
+      />
+    </main>
+  );
+}

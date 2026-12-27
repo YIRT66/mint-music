@@ -1,0 +1,168 @@
+export { buildSearch } from "./searchIndex.mjs";
+
+export const sources = {
+  local: "本地音乐",
+  bodian: "波点音乐",
+  qq: "QQ 音乐",
+  netease: "网易云音乐",
+  kugou: "酷狗音乐",
+  "kugou-concept": "酷狗概念版",
+  qishui: "汽水音乐",
+};
+export const sourceOf = (t) =>
+  t?.provider ||
+  (t?.source === "波点"
+    ? "bodian"
+    : Object.keys(sources).find((k) => sources[k] === t?.source)) ||
+  "local";
+export const defaults = {
+  language: "zh",
+  theme: "light",
+  accent: "ink",
+  reduce: false,
+  volume: 0.55,
+  mode: "list",
+  source: "local",
+  resume: true,
+  preload: true,
+  compact: false,
+  desktopLyrics: false,
+  globalKeys: false,
+  closeToTray: true,
+  miniMode: "tray",
+  miniInk: "adaptive",
+  playerStyle: "cover",
+  lyricScale: 100,
+  translation: true,
+  karaoke: true,
+  smoothScroll: true,
+  motion: "full",
+  motionChosen: false,
+  preloadAudio: true,
+  lyricsLocked: false,
+  lyricsTop: true,
+  lyricsSize: 35,
+  lyricsOpacity: 100,
+  lyricsMode: "auto",
+  lyricsAlign: "center",
+  lyricsHighlight: "#72f5cc",
+  lyricsProgress: true,
+  lyricsBackdrop: 0,
+  lyricsOffset: 0,
+  lyricsColor: "#ffffff",
+  speed: 1,
+  output: "",
+};
+export const originals = [
+  "初晴",
+  "落日骑行",
+  "夜行列车",
+  "随身听",
+  "潮汐之间",
+  "柠檬海岸",
+].map((title, i) => ({
+  id: "mint-" + i,
+  title,
+  artist: "Mint Sessions",
+  album: [
+    "Daylight",
+    "Afterglow",
+    "Last Train",
+    "Side A",
+    "Undertow",
+    "Amalfi",
+  ][i],
+  duration: [91, 75, 99, 86, 111, 79][i],
+  provider: "local",
+  source: "本地",
+  cover: "/art/album-" + i + ".webp",
+  url: "/sessions/" + i + ".mp3",
+}));
+export const clean = (value) =>
+  String(value || "")
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\s\p{P}\p{S}]/gu, "");
+export const unique = (tracks) =>
+  Array.from(
+    new Map(tracks.filter((t) => t?.id).map((t) => [t.id, t])).values(),
+  );
+export function freshBatch(batch, previous = [], skip = []) {
+  const family = (t) => clean(t.title) + "|" + clean(t.artist);
+  const ids = new Set([...previous.map((t) => t.id), ...skip]),
+    seen = new Set(previous.map(family));
+  return batch.filter((t) => {
+    if (!t?.id || !t.title || ids.has(t.id) || seen.has(family(t)))
+      return false;
+    ids.add(t.id);
+    seen.add(family(t));
+    return true;
+  });
+}
+export function localRadio(tracks, library, round) {
+  const liked = new Set(library.liked),
+    recent = new Set(
+      library.history.slice(0, Math.min(8, Math.floor(tracks.length / 2))),
+    );
+  const artists = new Set(
+    tracks.filter((t) => liked.has(t.id)).map((t) => t.artist),
+  );
+  const score = (t) =>
+    (liked.has(t.id) ? 1.5 : 0) +
+    (artists.has(t.artist) ? 0.7 : 0) -
+    (recent.has(t.id) ? 4 : 0) -
+    Math.min(library.listenStats?.[t.id]?.skips || 0, 3);
+  return tracks
+    .map((t, i) => ({
+      t,
+      weight: score(t) + (round ? Math.random() * 3 : -i * 0.0001),
+    }))
+    .sort((a, b) => b.weight - a.weight)
+    .map((v) => v.t);
+}
+export function nextIndex(mode, count, index, delta, random = Math.random) {
+  if (count < 2) return 0;
+  if (mode === "shuffle")
+    return (index + 1 + Math.floor(random() * (count - 1))) % count;
+  return (index + delta + count) % count;
+}
+export const emptyLibrary = () => ({
+  tracks: [],
+  liked: [],
+  history: [],
+  playlists: [],
+  favoritePlaylists: [],
+  listenStats: {},
+});
+export const load = (key, fallback) => {
+  try {
+    return (
+      JSON.parse(localStorage.getItem("mint2." + key) ?? "null") ?? fallback
+    );
+  } catch {
+    return fallback;
+  }
+};
+export const save = (key, value) =>
+  localStorage.setItem("mint2." + key, JSON.stringify(value));
+export function remember(db, track, patch) {
+  const tracks =
+    sourceOf(track) === "local" ? db.tracks : unique([...db.tracks, track]);
+  return { ...db, ...patch, tracks };
+}
+export const paths = {
+  suggest: (s, q) =>
+    "/v1/mobile/music/suggest?provider=" + s + "&q=" + encodeURIComponent(q),
+  search: (s, q, page = 0, lists = false) =>
+    "/v1/mobile/music/" +
+    (lists ? "playlists" : "search") +
+    "?provider=" +
+    s +
+    "&q=" +
+    encodeURIComponent(q) +
+    "&page=" +
+    page,
+  recommend: (s, n) =>
+    "/v1/mobile/music/recommend?provider=" + s + "&round=" + n,
+  discover: (s) => "/v1/mobile/music/discover?provider=" + s,
+};

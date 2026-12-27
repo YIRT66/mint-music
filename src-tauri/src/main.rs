@@ -1,0 +1,177 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod bilibili;
+mod desktop;
+mod local;
+mod media;
+mod music_site;
+mod netease;
+mod output;
+mod service;
+mod streams;
+mod taskbar;
+mod tools;
+mod wallpaper;
+use std::sync::atomic::{AtomicBool, Ordering};
+use tauri::{
+    menu::{Menu, MenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    Emitter, Manager,
+};
+#[derive(Default)]
+struct TrayMode(AtomicBool);
+#[tauri::command]
+fn tray_mode(
+    window: tauri::WebviewWindow,
+    enabled: bool,
+    state: tauri::State<TrayMode>,
+) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("仅限主窗口".into());
+    }
+    if let Some(icon) = window.app_handle().tray_by_id("mint") {
+        icon.set_visible(enabled).map_err(|e| e.to_string())?;
+    } else {
+        return Err("系统托盘不可用".into());
+    }
+    state.0.store(enabled, Ordering::Relaxed);
+    Ok(())
+}
+fn show_player(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+        let _ = app.emit_to("main", "mint-hidden", false);
+    }
+}
+fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
+    let open = MenuItem::with_id(app, "show", "打开薄荷音乐", true, None::<&str>)?;
+    let mini = MenuItem::with_id(app, "mini", "显示 / 隐藏迷你播放器", true, None::<&str>)?;
+    let play = MenuItem::with_id(app, "play", "播放 / 暂停", true, None::<&str>)?;
+    let next = MenuItem::with_id(app, "next", "下一首", true, None::<&str>)?;
+    let exit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
+    let lyrics = MenuItem::with_id(app, "lyrics", "显示 / 隐藏桌面歌词", true, None::<&str>)?;
+    let unlock = MenuItem::with_id(app, "unlock", "解锁桌面歌词", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&open, &mini, &lyrics, &unlock, &play, &next, &exit])?;
+    let mut tray = TrayIconBuilder::with_id("mint")
+        .tooltip("薄荷音乐")
+        .menu(&menu)
+        .show_menu_on_left_click(false);
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone())
+    }
+    let icon = tray
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "show" => show_player(app),
+            "lyrics" | "unlock" => {
+                let _ = app.emit_to("main", "mint-lyrics", event.id().as_ref() == "unlock");
+            }
+            "mini" => {
+                let _ = app.emit_to("main", "mint-tray", 2);
+            }
+            "play" => {
+                let _ = app.emit_to("main", "mint-tray", 0);
+            }
+            "next" => {
+                let _ = app.emit_to("main", "mint-tray", 1);
+            }
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if matches!(
+                event,
+                TrayIconEvent::Click {
+                    button: MouseButton::Left,
+                    button_state: MouseButtonState::Up,
+                    ..
+                }
+            ) {
+                show_player(tray.app_handle())
+            }
+        })
+        .build(app)?;
+    icon.set_visible(false)?;
+    Ok(())
+}
+use tauri_plugin_opener::OpenerExt;
+
+#[tauri::command]
+fn open_author(app: tauri::AppHandle) -> Result<(), String> {
+    app.opener()
+        .open_url("https://space.bilibili.com/1247730173", None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+// 自动化测试同时隔离 WebView 配置和原生账号、文件索引。
+fn data_directory(app: &tauri::AppHandle) -> tauri::Result<std::path::PathBuf> {
+    if std::env::var("MINT_TEST").as_deref() == Ok("1") {
+        return Ok(std::env::temp_dir().join(format!("mint-v2-test-{}", std::process::id())));
+    }
+    app.path().app_data_dir()
+}
+
+fn main() {
+    tauri::Builder::default()
+        .register_asynchronous_uri_scheme_protocol("mintstream", streams::handle)
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .on_window_event(|window, event| {
+            if window.label() == "main" {
+                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                    if window.state::<TrayMode>().0.load(Ordering::Relaxed) && window.hide().is_ok()
+                    {
+                        api.prevent_close();
+                        let _ = window.emit_to("main", "mint-hidden", true);
+                    }
+                }
+            }
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                music_site::close_all(window.app_handle());
+                if let Some(mini) = window.get_webview_window("mini") {
+                    let _ = mini.destroy();
+                }
+                if let Some(web) = window.get_webview_window("web") {
+                    let _ = web.destroy();
+                }
+                if let Some(lyrics) = window.get_webview_window("lyrics") {
+                    let _ = lyrics.destroy();
+                }
+            }
+        })
+        .setup(|app| {
+            app.manage(TrayMode::default());
+            app.manage(output::AudioOutput::default());
+            app.manage(streams::Streams::new()?);
+            let _ = setup_tray(app);
+            app.manage(tools::Shortcuts::default());
+            app.manage(media::AudioCache::default());
+            app.manage(service::Service::new(app.handle())?);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            output::output_control,
+            output::audio_packet,
+            bilibili::bili,
+            service::request,
+            service::cancel_resolve,
+            service::has_session,
+            service::forget_session,
+            local::local_files,
+            wallpaper::wallpaper_engine,
+            media::audio_cache,
+            media::catalog,
+            media::biography,
+            tools::global_keys,
+            tools::smart_search,
+            desktop::open_browser,
+            music_site::music_site,
+            netease::netease_request,
+            desktop::mini_player,
+            desktop::desktop_lyrics,
+            tray_mode,
+            open_author
+        ])
+        .run(tauri::generate_context!())
+        .expect("无法启动薄荷音乐");
+}

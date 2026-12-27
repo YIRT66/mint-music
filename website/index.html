@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f8f6">
+<title>薄荷音乐 · Mint Music for Windows</title>
+<meta name="description" content="一个开源的 Windows 音乐播放器。整理喜欢的歌曲，打开逐字歌词，让音乐从独立的音频进程输出。">
+<link rel="icon" href="/assets/mint.png">
+<link rel="preload" href="/assets/discover.png" as="image">
+<link rel="stylesheet" href="/assets/mint235.css">
+<script defer src="/assets/mint235.js"></script>
+</head>
+<body>
+<header><div class="bar wrap">
+<a class="brand" href="#top"><img width="34" height="34" src="/assets/mint.png" alt="">薄荷音乐</a>
+<nav aria-label="主导航"><a href="#features">功能</a><a href="#downloads">下载</a><a href="https://github.com/YIRT66/mint-music" rel="noopener">GitHub ↗</a></nav>
+<a class="get" href="#downloads">获取薄荷音乐</a></div></header>
+<main id="top">
+<section class="hero wrap">
+<div class="intro">
+<p class="edition"><i></i> MINT MUSIC <span> / </span> <b data-version>2.3.5</b></p>
+<h1>把喜欢的歌，<br>留在一起。</h1>
+<p class="lead">从本地唱片到平台歌单，在一个安静的播放器里，收藏、漫游，跟着歌词听完一首歌。</p>
+<a class="primary" data-install href="#downloads"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M2 5l8-1v7H2zm9.5-1.3L22 2v9H11.5zM2 12.5h8V20l-8-1zm9.5 0H22V22l-10.5-1.7z"/></svg>下载 Windows 版 <span>↓</span></a>
+<a class="sub" href="#downloads">其他版本 <span>→</span></a>
+</div>
+<div class="showcase" aria-label="播放器实景">
+<div class="stage">
+<img class="screen current" src="/assets/discover.png" width="1360" height="850" alt="发现页与私人漫游" fetchpriority="high">
+<img class="screen" src="/assets/player.png" width="1360" height="850" alt="黑胶播放器与逐字歌词" aria-hidden="true">
+<img class="screen" src="/assets/design.png" width="1360" height="850" alt="播放背景的实时预览" aria-hidden="true">
+</div>
+<div class="tabs" role="group" aria-label="切换播放器截图"><button aria-pressed="true">发现</button><button aria-pressed="false">沉浸播放</button><button aria-pressed="false">自定义</button></div>
+</div>
+</section>
+<section class="ocean reveal" id="features">
+<div class="sea"></div><div class="wrap"><div class="pulse" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+<h2>换一批，<br>听听别的。</h2>
+<p>打开私人漫游，从今天的第一首开始。<br>点一下心形，就能把意外听到的好歌留下。</p></div>
+</section>
+<section class="detail wrap reveal">
+<div><p class="label">PLAYER / 02</p><h2>听歌的样子，<br>由你来定。</h2><p class="body">点开一个功能，看看它在播放器里的样子。</p></div>
+<div class="choices">
+<details open><summary>逐字歌词与桌面歌词</summary><p>在全屏里跟着每个字的进度听歌，也可以只把当前歌词留在桌面。字号、对齐、透明度和时间偏移都能调。</p></details>
+<details><summary>动态背景与黑胶唱片</summary><p>跟随封面取色，选一张照片，或让自己的 MP4 和 WebM 视频静音循环。也能直接选用已安装的 Wallpaper Engine 视频壁纸。</p></details>
+<details><summary>跨平台收藏与歌单</summary><p>连接支持的音乐平台后，选择喜欢的歌曲、自建歌单或收藏歌单。重复导入会去重，原平台的收藏保持不变。</p></details>
+<details><summary>独立音频输出</summary><p>用 MintAudio.exe 单独输出音乐，方便在 Windows 混音器或虚拟声卡里指定设备。收起主窗口后，仍可用托盘和任务栏小窗控制播放。</p></details>
+</div></section>
+<section class="downloads wrap reveal" id="downloads"><div class="head"><img src="/assets/mint.png" width="55" height="55" alt=""><h2>开始听歌。</h2></div>
+<div class="download-list">
+<a data-install href="https://github.com/YIRT66/mint-music/releases/latest"><strong>Windows 安装版</strong><span>x64 · <b data-version>2.3.5</b></span><em>↓</em></a>
+<a data-portable href="https://github.com/YIRT66/mint-music/releases/latest"><strong>Windows 免安装版</strong><span>x64 · <b data-version>2.3.5</b></span><em>↓</em></a>
+<a data-android href="/releases/MintMusic-Android-0.1.0.apk"><strong>Android 开发版</strong><span>Android 8.0+ · 0.1.0</span><em>↓</em></a>
+</div>
+<p>Windows 10 / 11 · 需要 WebView2 运行时 · 当前 Windows 构建未签名</p>
+<a class="notes" href="/releases/latest.json">版本信息与文件校验 ↗</a></section>
+</main>
+<footer class="wrap"><span>© 2026 薄荷音乐</span><a href="https://github.com/YIRT66/mint-music">源代码 ↗</a><a href="https://space.bilibili.com/1247730173">开发者 ↗</a><span>独立播放器，在线内容与播放权限由对应平台提供。</span></footer>
+</body></html>
