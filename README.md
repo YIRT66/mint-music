@@ -16,9 +16,9 @@
   <img alt="MIT" src="https://img.shields.io/badge/license-MIT-18241f?style=flat-square">
 </p>
 
-![薄荷音乐发现页，含私人漫游与内置器乐曲](website/assets/discover.png)
-
 薄荷音乐把本地文件、平台收藏和私人漫游放进同一个播放队列。关掉主窗口后，可以从系统托盘切歌，让桌面歌词留在屏幕上。直播或录制时，可以单独捕获 `MintAudio.exe`，保留通话和系统提示音原有的输出设备。
+
+在[官网唱机](https://music.tyxowo.top/#listen)上试听《初晴》《落日骑行》和《夜行列车》。三段试听均节选自客户端内置的 Mint Sessions。
 
 ## 从一首歌开始
 
@@ -30,8 +30,6 @@
 | 把歌词放在桌面 | 开启桌面歌词，调整字体、透明度和时间偏移，再锁定位置 |
 | 更换播放器背景 | 点播放器的调色板，选择照片、静音循环视频或已安装的 Wallpaper Engine 视频壁纸 |
 | 分开音乐与通话 | 在 Windows 音量合成器或虚拟声卡中选择「薄荷音乐 · 音频输出」 |
-
-<p align="center"><img src="website/assets/player.png" width="49%" alt="黑胶唱片与逐字歌词"> <img src="website/assets/design.png" width="49%" alt="播放背景实时预览"></p>
 
 ## 安装
 

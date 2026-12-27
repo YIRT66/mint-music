@@ -1,60 +1,311 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f6f8f6">
-<title>薄荷音乐 · Mint Music for Windows</title>
-<meta name="description" content="一个开源的 Windows 音乐播放器。整理喜欢的歌曲，打开逐字歌词，让音乐从独立的音频进程输出。">
-<link rel="icon" href="/assets/mint.png">
-<link rel="preload" href="/assets/discover.png" as="image">
-<link rel="stylesheet" href="/assets/mint235.css">
-<script defer src="/assets/mint235.js"></script>
-</head>
-<body>
-<header><div class="bar wrap">
-<a class="brand" href="#top"><img width="34" height="34" src="/assets/mint.png" alt="">薄荷音乐</a>
-<nav aria-label="主导航"><a href="#features">功能</a><a href="#downloads">下载</a><a href="https://github.com/YIRT66/mint-music" rel="noopener">GitHub ↗</a></nav>
-<a class="get" href="#downloads">获取薄荷音乐</a></div></header>
-<main id="top">
-<section class="hero wrap">
-<div class="intro">
-<p class="edition"><i></i> MINT MUSIC <span> / </span> <b data-version>2.3.5</b></p>
-<h1>把喜欢的歌，<br>留在一起。</h1>
-<p class="lead">从本地唱片到平台歌单，在一个安静的播放器里，收藏、漫游，跟着歌词听完一首歌。</p>
-<a class="primary" data-install href="#downloads"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M2 5l8-1v7H2zm9.5-1.3L22 2v9H11.5zM2 12.5h8V20l-8-1zm9.5 0H22V22l-10.5-1.7z"/></svg>下载 Windows 版 <span>↓</span></a>
-<a class="sub" href="#downloads">其他版本 <span>→</span></a>
-</div>
-<div class="showcase" aria-label="播放器实景">
-<div class="stage">
-<img class="screen current" src="/assets/discover.png" width="1360" height="850" alt="发现页与私人漫游" fetchpriority="high">
-<img class="screen" src="/assets/player.png" width="1360" height="850" alt="黑胶播放器与逐字歌词" aria-hidden="true">
-<img class="screen" src="/assets/design.png" width="1360" height="850" alt="播放背景的实时预览" aria-hidden="true">
-</div>
-<div class="tabs" role="group" aria-label="切换播放器截图"><button aria-pressed="true">发现</button><button aria-pressed="false">沉浸播放</button><button aria-pressed="false">自定义</button></div>
-</div>
-</section>
-<section class="ocean reveal" id="features">
-<div class="sea"></div><div class="wrap"><div class="pulse" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-<h2>换一批，<br>听听别的。</h2>
-<p>打开私人漫游，从今天的第一首开始。<br>点一下心形，就能把意外听到的好歌留下。</p></div>
-</section>
-<section class="detail wrap reveal">
-<div><p class="label">PLAYER / 02</p><h2>听歌的样子，<br>由你来定。</h2><p class="body">点开一个功能，看看它在播放器里的样子。</p></div>
-<div class="choices">
-<details open><summary>逐字歌词与桌面歌词</summary><p>在全屏里跟着每个字的进度听歌，也可以只把当前歌词留在桌面。字号、对齐、透明度和时间偏移都能调。</p></details>
-<details><summary>动态背景与黑胶唱片</summary><p>跟随封面取色，选一张照片，或让自己的 MP4 和 WebM 视频静音循环。也能直接选用已安装的 Wallpaper Engine 视频壁纸。</p></details>
-<details><summary>跨平台收藏与歌单</summary><p>连接支持的音乐平台后，选择喜欢的歌曲、自建歌单或收藏歌单。重复导入会去重，原平台的收藏保持不变。</p></details>
-<details><summary>独立音频输出</summary><p>用 MintAudio.exe 单独输出音乐，方便在 Windows 混音器或虚拟声卡里指定设备。收起主窗口后，仍可用托盘和任务栏小窗控制播放。</p></details>
-</div></section>
-<section class="downloads wrap reveal" id="downloads"><div class="head"><img src="/assets/mint.png" width="55" height="55" alt=""><h2>开始听歌。</h2></div>
-<div class="download-list">
-<a data-install href="https://github.com/YIRT66/mint-music/releases/latest"><strong>Windows 安装版</strong><span>x64 · <b data-version>2.3.5</b></span><em>↓</em></a>
-<a data-portable href="https://github.com/YIRT66/mint-music/releases/latest"><strong>Windows 免安装版</strong><span>x64 · <b data-version>2.3.5</b></span><em>↓</em></a>
-<a data-android href="/releases/MintMusic-Android-0.1.0.apk"><strong>Android 开发版</strong><span>Android 8.0+ · 0.1.0</span><em>↓</em></a>
-</div>
-<p>Windows 10 / 11 · 需要 WebView2 运行时 · 当前 Windows 构建未签名</p>
-<a class="notes" href="/releases/latest.json">版本信息与文件校验 ↗</a></section>
-</main>
-<footer class="wrap"><span>© 2026 薄荷音乐</span><a href="https://github.com/YIRT66/mint-music">源代码 ↗</a><a href="https://space.bilibili.com/1247730173">开发者 ↗</a><span>独立播放器，在线内容与播放权限由对应平台提供。</span></footer>
-</body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#f7f6f1" />
+    <title>薄荷音乐 · Mint Music — Windows 音乐播放器</title>
+    <meta
+      name="description"
+      content="在桌面上听本地音乐、私人漫游和歌单。体验独立音频输出、逐字歌词与动态播放背景，下载薄荷音乐 Windows 版。"
+    />
+    <link rel="icon" href="/assets/mint.png" />
+    <link rel="stylesheet" href="/assets/record-v1.css" />
+    <script type="module" src="/assets/record-v1.js"></script>
+  </head>
+  <body id="top">
+    <header class="wrap nav">
+      <a class="brand" href="#top"
+        ><svg class="stroke" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 10v4M5 7v10M8 3v18m4-13v8m4-12v16m3-12v8m3-6v4" /></svg
+        >薄荷音乐</a
+      >
+      <nav aria-label="站点导航">
+        <a href="#listen">试听</a><a href="#features">播放器</a
+        ><a href="#downloads">下载</a>
+      </nav>
+      <a class="github" href="https://github.com/YIRT66/mint-music"
+        >GitHub
+        <svg class="stroke" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 19 19 5M6 5h13v13" /></svg
+      ></a>
+    </header>
+    <main>
+      <section id="listen" class="wrap first">
+        <div class="hero">
+          <div class="intro">
+            <p class="meta">
+              <i></i>MINT MUSIC <span>/</span> V<b data-version>2.3.5</b>
+            </p>
+            <h1>
+              <span>好音乐，</span
+              ><span
+                >慢慢<em
+                  >听<svg
+                    viewBox="0 0 150 30"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M4 24Q64 -2 143 9Q75 8 30 25"
+                      stroke="currentColor"
+                      stroke-width="5"
+                      fill="none"
+                      stroke-linejoin="round"
+                      stroke-linecap="round"
+                    /></svg></em
+                >。</span
+              >
+            </h1>
+            <p class="description">
+              把喜欢的歌曲、歌单和本地音乐放在一起。<br />一款为 Windows
+              打造的开源音乐播放器。
+            </p>
+            <div class="actions">
+              <a
+                class="download"
+                data-install
+                href="/releases/MintMusic-Setup-2.3.5-x64.exe"
+                ><svg class="" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M2 2h9v9H2zm11 0h9v9h-9zM2 13h9v9H2zm11 0h9v9h-9z"
+                  /></svg
+                >下载 Windows 版<svg
+                  class="stroke"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path d="M12 3v14m-6-6 6 6 6-6M5 21h14" /></svg></a
+              ><a href="#downloads">其他版本 <span>↘</span></a>
+            </div>
+          </div>
+          <div class="turntable" aria-label="互动唱机">
+            <div class="deck">
+              <button class="record" data-toggle aria-label="播放试听">
+                <span class="vinyl"
+                  ><span class="shine"></span><span class="grooves"></span
+                  ><span class="rotor">
+                    <span class="label"
+                      ><span class="logo-type">mint<span>.</span></span
+                      ><span class="label-a">SIDE A</span
+                      ><span class="label-b">33 ⅓</span
+                      ><span class="label-name">初晴</span
+                      ><span class="serial">MINT SESSIONS · 01</span></span
+                    > </span
+                  ><span class="spindle"></span
+                ></span>
+              </button>
+              <div class="tone" aria-hidden="true">
+                <div class="socket"></div>
+                <div class="arm">
+                  <div class="weight"></div>
+                  <div class="stem"></div>
+                  <div class="pivot"></div>
+                  <div class="cart"><i></i></div>
+                </div>
+              </div>
+              <div class="speed" aria-hidden="true">
+                <i></i><span>33</span><span>45</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="console">
+          <div class="track">
+            <div class="disc-number"><span>01</span></div>
+            <div aria-live="polite">
+              <strong id="title">初晴</strong
+              ><span id="artist">Mint Sessions</span>
+            </div>
+          </div>
+          <div class="controls">
+            <button id="prev" aria-label="上一首">
+              <svg class="" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M4 5a1.4 1.4 0 0 1 2.1-1.2L17.8 11a1.2 1.2 0 0 1 0 2L6.1 20.2A1.4 1.4 0 0 1 4 19zM19 4h2.5v16H19z"
+                />
+              </svg></button
+            ><button data-toggle class="toggle" aria-label="播放试听">
+              <svg class="play" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M6 4.9A1.9 1.9 0 0 1 9 3.3l12 7.1a1.9 1.9 0 0 1 0 3.2L9 20.7a1.9 1.9 0 0 1-3-1.6z"
+                /></svg
+              ><svg class="pause" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 4h5v16H5zm9 0h5v16h-5z" />
+              </svg></button
+            ><button id="next" aria-label="下一首">
+              <svg class="" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M4 5a1.4 1.4 0 0 1 2.1-1.2L17.8 11a1.2 1.2 0 0 1 0 2L6.1 20.2A1.4 1.4 0 0 1 4 19zM19 4h2.5v16H19z"
+                />
+              </svg>
+            </button>
+          </div>
+          <div class="timeline">
+            <time id="elapsed">0:00</time>
+            <div class="wave">
+              <canvas aria-hidden="true"></canvas
+              ><input
+                id="seek"
+                type="range"
+                aria-label="试听进度"
+                min="0"
+                max="30"
+                step=".05"
+                value="0"
+              />
+            </div>
+            <time id="duration">0:30</time>
+          </div>
+          <button id="volume" aria-label="静音">
+            <svg class="stroke" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 9h4l5-4v14l-5-4H3z" />
+              <path class="on" d="M16 8q4 4 0 8m3-11q7 7 0 14" />
+              <path class="off" d="m16 9 6 6m-6 0 6-6" />
+            </svg>
+          </button>
+        </div>
+        <p id="audio-error" role="status"></p>
+      </section>
+      <section class="feature" id="features">
+        <div class="wrap inside">
+          <div class="feature-copy">
+            <p class="meta"><i></i>THE PLAYER</p>
+            <h2>从第一首，<br />到最后一句。</h2>
+            <div class="modes" role="group" aria-label="播放器功能演示">
+              <button aria-pressed="true" data-mode="0">
+                <span>01</span>逐字歌词<svg
+                  class="stroke"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path d="M5 19 19 5M6 5h13v13" />
+                </svg></button
+              ><button aria-pressed="false" data-mode="1">
+                <span>02</span>歌单导入<svg
+                  class="stroke"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path d="M5 19 19 5M6 5h13v13" />
+                </svg></button
+              ><button aria-pressed="false" data-mode="2">
+                <span>03</span>独立音频输出<svg
+                  class="stroke"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path d="M5 19 19 5M6 5h13v13" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="demo">
+            <div class="demo-top">
+              <svg class="stroke" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M2 10v4M5 7v10M8 3v18m4-13v8m4-12v16m3-12v8m3-6v4"
+                /></svg
+              ><span>功能演示</span><span id="scene-number">01 / 03</span>
+            </div>
+            <div class="scenes">
+              <div class="scene lyrics">
+                <div class="lines">
+                  <p>天光透过树叶</p>
+                  <p>风从海面经过</p>
+                  <p>在窗台留下一朵浪花</p>
+                  <p>听见远方的夏天</p>
+                  <p>漫过安静的屋檐</p>
+                  <p>让这一刻再慢一点</p>
+                  <p>天边的云，落在身边</p>
+                </div>
+              </div>
+              <div class="scene library" hidden>
+                <div><i>01</i><b>我喜欢的歌曲</b><span>128 首</span></div>
+                <div><i>02</i><b>深夜列车</b><span>36 首</span></div>
+                <div><i>03</i><b>周末漫游</b><span>52 首</span></div>
+                <div><i>✓</i><b>已合并到曲库</b><span>已去重</span></div>
+              </div>
+              <div class="scene sound" hidden>
+                <div class="meters" aria-hidden="true"></div>
+                <strong>MintAudio.exe</strong><small>薄荷音乐 · 音频输出</small>
+              </div>
+            </div>
+            <p class="caption" aria-live="polite">
+              全屏时跟着每个字听歌。收起播放器，桌面歌词依然跟着音乐走。
+            </p>
+          </div>
+        </div>
+      </section>
+      <section class="wrap tools">
+        <div>
+          <p class="meta"><i></i>ON YOUR DESKTOP</p>
+          <h2>桌面上，<br />只留你想看的。</h2>
+        </div>
+        <div class="notes">
+          <details open>
+            <summary>给播放器换个背景</summary>
+            <p>
+              用一张照片、一段静音视频，或直接选择已安装的 Wallpaper Engine
+              视频壁纸。场景和网页类壁纸仅显示预览图。
+            </p>
+          </details>
+          <details>
+            <summary>把播放控件留在任务栏</summary>
+            <p>
+              收起主窗口，继续用托盘和任务栏小窗查看进度、收藏、暂停或切换歌曲。
+            </p>
+          </details>
+          <details>
+            <summary>从视频切到听歌</summary>
+            <p>
+              在哔哩哔哩页面切换到听歌模式，展开播放清单，或进入全屏。播放范围以平台授权为准。
+            </p>
+          </details>
+        </div>
+      </section>
+      <section class="get" id="downloads">
+        <div class="wrap">
+          <p class="meta"><i></i>DOWNLOADS</p>
+          <h2>下一首，在桌面听。</h2>
+          <div class="packages">
+            <a data-install href="/releases/MintMusic-Setup-2.3.5-x64.exe"
+              ><strong>Windows 安装版</strong
+              ><span>x64 · <b data-version>2.3.5</b></span
+              ><svg class="stroke" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v14m-6-6 6 6 6-6M5 21h14" /></svg
+            ></a>
+            <a data-portable href="/releases/MintMusic-2.3.5-Portable-x64.zip"
+              ><strong>Windows 免安装版</strong
+              ><span>ZIP · <b data-version>2.3.5</b></span
+              ><svg class="stroke" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v14m-6-6 6 6 6-6M5 21h14" /></svg
+            ></a>
+            <a data-android href="/releases/MintMusic-Android-0.1.0.apk"
+              ><strong>Android 开发版</strong
+              ><span>APK · <b id="android-v">0.1.0</b></span
+              ><svg class="stroke" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v14m-6-6 6 6 6-6M5 21h14" /></svg
+            ></a>
+          </div>
+          <div class="fine">
+            <span
+              >Windows 10 / 11 x64 需要 WebView2，当前构建未签名。Android 8.0
+              及以上。</span
+            ><a href="/releases/latest.json">版本信息与校验值 ↗</a>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <a class="brand" href="#top"
+        ><svg class="stroke" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 10v4M5 7v10M8 3v18m4-13v8m4-12v16m3-12v8m3-6v4" /></svg
+        >薄荷音乐</a
+      >
+      <p>独立音乐播放器 · 与所支持的平台无隶属关系</p>
+      <a href="https://github.com/YIRT66/mint-music">GitHub ↗</a
+      ><a href="https://space.bilibili.com/1247730173">开发者 ↗</a>
+    </footer>
+  </body>
+</html>
