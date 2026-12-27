@@ -2,18 +2,53 @@ import peaks from "./peaks.js";
 const $ = (s) => document.querySelector(s),
   all = (s) => [...document.querySelectorAll(s)];
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-const tracks = [
-  ["初晴", "#84efb0"],
-  ["落日骑行", "#ffab72"],
-  ["夜行列车", "#a6c8ff"],
-];
+const colors = ["#84efb0", "#ffab72", "#a6c8ff"];
+const tracks = ["初晴", "落日骑行", "夜行列车"].map((title, i) => ({
+  title,
+  artist: "Mint Sessions",
+  color: colors[i],
+  duration: 30,
+  peaks: peaks[i],
+  file: "clip-" + i + ".js",
+  serial: "MINT SESSIONS · 0" + (i + 1),
+}));
+// 官网单独部署精选试听音频，离线构建仍可使用内置曲目。
+const featured =
+  location.hostname === "music.tyxowo.top" ||
+  document.documentElement.hasAttribute("data-featured")
+    ? {
+        title: "Time to Love",
+        artist: "Mint Select",
+        file: "featured-f126e3dd06bb.js",
+        duration: 30,
+        peaks: [
+          0, 0, 6, 15, 11, 7, 9, 4, 9, 23, 18, 15, 20, 19, 22, 31, 23, 17, 15,
+          12, 16, 16, 11, 18, 18, 14, 27, 29, 21, 18, 14, 9, 18, 12, 9, 21, 15,
+          12, 22, 18, 16, 14, 11, 13, 17, 20, 20, 24, 25, 24, 20, 16, 16, 13,
+          14, 21, 21, 18, 20, 20, 18, 32, 31, 21, 18, 13, 11, 22, 15, 13, 20,
+          16, 18, 35, 27, 23, 22, 14, 18, 16, 10, 24, 30, 21, 24, 26, 21, 22,
+          15, 12, 28, 25, 20, 27, 27, 29, 31, 21, 17, 20, 15, 17, 28, 21, 20,
+          25, 23, 29, 40, 30, 21, 19, 15, 18, 18, 13, 20, 19, 15, 30, 31, 22,
+          19, 15, 10, 19, 12, 9, 23, 16, 14, 23, 19, 17, 14, 11, 13, 19, 21, 21,
+          25, 26, 25, 22, 17, 17, 13, 15, 21, 21, 18, 20, 20, 18, 32, 31, 21,
+          18, 14, 12, 22, 15, 13, 20, 15, 19, 34, 26, 23, 20, 13, 17, 15, 10,
+          24, 30, 21, 24, 25, 21, 22, 14, 12, 77, 34, 62, 74, 34, 67, 75, 38,
+          69, 60, 42, 72, 67, 33, 28, 31, 29, 52, 42, 34, 30, 26, 66, 81, 43,
+          23, 83, 42, 22, 47, 34, 28, 26, 23, 72, 82, 31, 23, 31, 26, 36, 35,
+          26, 26, 22, 61, 80, 55, 30, 76, 53, 36, 47, 29, 27, 28, 26, 72, 88,
+          35, 24, 26, 26, 26, 50, 30, 21, 17, 19, 31, 20, 5, 1,
+        ],
+      }
+    : null;
+if (featured)
+  tracks.unshift({ ...featured, color: colors[0], serial: "MINT SELECT · 01" });
 const root = document.documentElement,
   seek = $("#seek"),
   canvas = $("canvas"),
   ctx = canvas.getContext("2d"),
   rotor = $(".rotor");
-const cache = new Map(),
-  length = 30;
+const cache = new Map();
+let length = tracks[0].duration;
 let audio,
   output,
   source,
@@ -29,7 +64,8 @@ let spin = 0,
   frame = 0,
   lastDraw = 0,
   visible = true;
-const format = (t) => "0:" + String(Math.floor(t)).padStart(2, "0");
+const format = (t) =>
+  Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
 const now = () =>
   source
     ? Math.min(length, Math.max(0, audio.currentTime - started))
@@ -53,7 +89,7 @@ function waveform(t) {
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.clearRect(0, 0, width, height);
   const n = Math.min(256, Math.floor(width / 4)),
-    data = peaks[index],
+    data = tracks[index].peaks,
     step = width / n;
   ctx.lineWidth = Math.min(2.6, step * 0.55);
   ctx.lineCap = "round";
@@ -82,7 +118,7 @@ function paint() {
     stamp = format(t);
   if ($("#elapsed").textContent !== stamp) $("#elapsed").textContent = stamp;
   seek.value = t;
-  seek.setAttribute("aria-valuetext", stamp + " / 0:30");
+  seek.setAttribute("aria-valuetext", stamp + " / " + format(length));
   waveform(t);
   $(".arm").style.setProperty("--needle", 26 + (t / length) * 18 + "deg");
 }
@@ -151,6 +187,36 @@ function stop() {
   }
   state();
 }
+function openAudio() {
+  if (audio) return;
+  audio = new AudioContext();
+  output = audio.createGain();
+  output.gain.value = muted ? 0 : 1;
+  output.connect(audio.destination);
+}
+// 首次访问时浏览器可能一直挂起 resume()，此时保留可操作的播放按钮。
+function autoplay() {
+  if (!featured || request !== 0) return;
+  if (document.hidden) {
+    document.addEventListener("visibilitychange", autoplay, { once: true });
+    return;
+  }
+  try {
+    openAudio();
+    const start = () => {
+      if (request === 0 && !document.hidden && audio.state === "running")
+        play();
+    };
+    if (audio.state === "running") start();
+    else
+      audio
+        .resume()
+        .then(start)
+        .catch(() => {});
+  } catch {
+    /* 用户点击后可以重试。 */
+  }
+}
 async function play() {
   const token = ++request;
   wantsPlay = true;
@@ -158,16 +224,12 @@ async function play() {
   $("#audio-error").textContent = "";
   state();
   try {
-    if (!audio) {
-      audio = new AudioContext();
-      output = audio.createGain();
-      output.gain.value = muted ? 0 : 1;
-      output.connect(audio.destination);
-    }
+    openAudio();
     const id = index;
-    const resume = audio.resume();
+    const resume =
+      audio.state === "running" ? Promise.resolve() : audio.resume();
     if (!cache.has(id)) {
-      const load = import("./clip-" + id + ".js").then((mod) =>
+      const load = import("./" + tracks[id].file).then((mod) =>
         audio.decodeAudioData(
           Uint8Array.from(atob(mod.default), (c) => c.charCodeAt(0)).buffer,
         ),
@@ -205,18 +267,27 @@ async function play() {
     }
   }
 }
+function selectTrack() {
+  const track = tracks[index];
+  length = track.duration;
+  seek.max = String(length);
+  $("#duration").textContent = format(length);
+  root.style.setProperty("--accent", track.color);
+  $("#title").textContent = $(".label-name").textContent = track.title;
+  $("#artist").textContent = track.artist;
+  $(".disc-number span").textContent = String(index + 1).padStart(2, "0");
+  $(".serial").textContent = track.serial;
+  $(".label-a").textContent = "SIDE " + "ABCD"[index];
+  $(".label-name").style.letterSpacing = track.title.length > 8 ? "0" : "";
+  $(".label-name").style.fontSize = track.title.length > 8 ? "2.04cqw" : "";
+}
+selectTrack();
 function change(delta) {
   const resume = wantsPlay;
   stop();
   position = 0;
   index = (index + tracks.length + delta) % tracks.length;
-  const [name, color] = tracks[index],
-    id = "0" + (index + 1);
-  root.style.setProperty("--accent", color);
-  $("#title").textContent = $(".label-name").textContent = name;
-  $(".disc-number span").textContent = id;
-  $(".serial").textContent = "MINT SESSIONS · " + id;
-  $(".label-a").textContent = "SIDE " + "ABC"[index];
+  selectTrack();
   animate(
     $(".label"),
     [
@@ -269,6 +340,7 @@ function endSeek() {
 window.addEventListener("pointerup", endSeek);
 window.addEventListener("pointercancel", endSeek);
 window.addEventListener("blur", endSeek);
+autoplay();
 reduce.addEventListener("change", () => {
   schedule();
   syncLyrics();
@@ -346,7 +418,7 @@ function scene(n) {
     el.hidden = i !== n;
     modes[i].setAttribute("aria-pressed", String(i === n));
   });
-  demo.style.setProperty("--tint", tracks[n][1]);
+  demo.style.setProperty("--tint", colors[n]);
   $("#scene-number").textContent = "0" + (n + 1) + " / 03";
   $(".caption").textContent = captions[n];
   animate($(".caption"), [

@@ -24,3 +24,4 @@ config/*
 .idea/
 .DS_Store
 tests/
+website/assets/featured-*.js
