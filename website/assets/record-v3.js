@@ -49,15 +49,22 @@ const root = document.documentElement,
   rotor = $(".rotor");
 const cache = new Map();
 let length = tracks[0].duration;
-let audio,
-  output,
-  source,
-  started = 0,
+// 内联媒体元素只播放音轨，便于浏览器按静音自动播放策略处理。
+const audio = document.createElement("video");
+audio.setAttribute("aria-hidden", "true");
+audio.style.cssText =
+  "position:fixed;left:0;bottom:0;width:1px;height:1px;pointer-events:none;opacity:0";
+audio.preload = "auto";
+audio.setAttribute("playsinline", "");
+document.body.append(audio);
+let source = false,
   position = 0,
   index = 0,
   request = 0,
   wantsPlay = false,
-  muted = false;
+  muted = false,
+  needsSound = false;
+
 let spin = 0,
   speed = 0,
   lastFrame = 0,
@@ -67,9 +74,7 @@ let spin = 0,
 const format = (t) =>
   Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
 const now = () =>
-  source
-    ? Math.min(length, Math.max(0, audio.currentTime - started))
-    : position;
+  source ? Math.min(length, Math.max(0, audio.currentTime)) : position;
 const animate = (el, frames, ms = 540) => {
   if (!reduce.matches)
     el.animate(frames, { duration: ms, easing: "cubic-bezier(.22,1,.36,1)" });
@@ -174,99 +179,118 @@ function state() {
   paint();
   schedule();
 }
+function volumeState() {
+  audio.muted = muted || needsSound;
+  const volume = $("#volume");
+  volume.classList.toggle("muted", audio.muted);
+  volume.setAttribute("aria-label", audio.muted ? "开启声音" : "静音");
+  $("#artist").textContent = needsSound ? "点击开启声音" : tracks[index].artist;
+  $(".record").setAttribute(
+    "aria-label",
+    needsSound
+      ? "开启声音"
+      : source
+        ? "暂停试听"
+        : wantsPlay
+          ? "取消加载"
+          : "播放试听",
+  );
+}
 function stop() {
   request++;
-  wantsPlay = false;
   position = now();
-  if (source) {
-    const old = source;
-    source = null;
-    old.onended = null;
-    old.stop();
-    old.disconnect();
-  }
+  wantsPlay = false;
+  source = false;
+  needsSound = false;
+  audio.pause();
   state();
+  volumeState();
 }
-function openAudio() {
-  if (audio) return;
-  audio = new AudioContext();
-  output = audio.createGain();
-  output.gain.value = muted ? 0 : 1;
-  output.connect(audio.destination);
+function audioUrl(track) {
+  if (!cache.has(track.file)) {
+    const pending = import("./" + track.file).then(({ default: encoded }) => {
+      const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+      return URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }));
+    });
+    cache.set(
+      track.file,
+      pending.catch((error) => {
+        cache.delete(track.file);
+        throw error;
+      }),
+    );
+  }
+  return cache.get(track.file);
 }
-// 首次访问时浏览器可能一直挂起 resume()，此时保留可操作的播放按钮。
 function autoplay() {
-  if (!featured || request !== 0) return;
+  if (request !== 0) return;
   if (document.hidden) {
     document.addEventListener("visibilitychange", autoplay, { once: true });
     return;
   }
-  try {
-    openAudio();
-    const start = () => {
-      if (request === 0 && !document.hidden && audio.state === "running")
-        play();
-    };
-    if (audio.state === "running") start();
-    else
-      audio
-        .resume()
-        .then(start)
-        .catch(() => {});
-  } catch {
-    /* 用户点击后可以重试。 */
-  }
+  play(true);
 }
-async function play() {
+async function play(automatic = false) {
   const token = ++request;
   wantsPlay = true;
   if (position >= length) position = 0;
   $("#audio-error").textContent = "";
   state();
   try {
-    openAudio();
-    const id = index;
-    const resume =
-      audio.state === "running" ? Promise.resolve() : audio.resume();
-    if (!cache.has(id)) {
-      const load = import("./" + tracks[id].file).then((mod) =>
-        audio.decodeAudioData(
-          Uint8Array.from(atob(mod.default), (c) => c.charCodeAt(0)).buffer,
-        ),
-      );
-      cache.set(
-        id,
-        load.catch((err) => {
-          cache.delete(id);
-          throw err;
-        }),
-      );
-    }
-    const [buffer] = await Promise.all([cache.get(id), resume]);
+    const url = await audioUrl(tracks[index]);
     if (token !== request) return;
-    const node = audio.createBufferSource();
-    node.buffer = buffer;
-    node.connect(output);
-    node.onended = () => {
-      if (source !== node) return;
-      node.disconnect();
-      source = null;
-      position = 0;
-      wantsPlay = false;
-      state();
-    };
-    started = audio.currentTime - position;
-    node.start(0, position, length - position);
-    source = node;
+    if (audio.src !== url) audio.src = url;
+    audio.currentTime = position;
+    volumeState();
+    try {
+      await audio.play();
+    } catch (error) {
+      if (token !== request) return;
+      if (!automatic || error.name !== "NotAllowedError") throw error;
+      // 仅在浏览器拒绝有声播放时尝试静音自动播放。
+      needsSound = true;
+      volumeState();
+      await audio.play();
+    }
+    if (token !== request) return;
+    source = !audio.paused;
+    wantsPlay = source;
     state();
-  } catch (err) {
-    if (token === request) {
-      stop();
+    volumeState();
+  } catch (error) {
+    if (token !== request) return;
+    stop();
+    if (error.name === "NotAllowedError") {
+      needsSound = true;
+      volumeState();
+    } else
       $("#audio-error").textContent =
         "暂时无法播放这段试听，请检查网络后重试。";
-    }
   }
 }
+function enableSound() {
+  if (!needsSound) return;
+  needsSound = false;
+  muted = false;
+  volumeState();
+  if (!wantsPlay || audio.paused) play();
+}
+audio.addEventListener("ended", () => {
+  if (!audio.ended) return;
+  stop();
+  position = 0;
+  paint();
+});
+audio.addEventListener("pause", () => {
+  if (audio.paused && source && !audio.ended) stop();
+});
+audio.addEventListener("timeupdate", () => {
+  if (source && audio.currentTime >= length) {
+    stop();
+    position = 0;
+    paint();
+  }
+});
 function selectTrack() {
   const track = tracks[index];
   length = track.duration;
@@ -305,18 +329,40 @@ function change(delta) {
   paint();
   if (resume) play();
 }
-all("[data-toggle]").forEach(
-  (button) => (button.onclick = () => (wantsPlay ? stop() : play())),
-);
+all("[data-toggle]").forEach((button) => {
+  button.onclick = () => {
+    if (needsSound && (button.matches(".record") || !wantsPlay)) enableSound();
+    else if (wantsPlay) stop();
+    else play();
+  };
+});
 $("#next").onclick = () => change(1);
 $("#prev").onclick = () => change(-1);
 $("#volume").onclick = () => {
+  if (needsSound) {
+    enableSound();
+    return;
+  }
   muted = !muted;
-  $("#volume").classList.toggle("muted", muted);
-  $("#volume").setAttribute("aria-label", muted ? "取消静音" : "静音");
-  if (output)
-    output.gain.setTargetAtTime(muted ? 0 : 1, audio.currentTime, 0.012);
+  volumeState();
 };
+// 首次交互才解除自动静音，用户手动静音或暂停后不再干预。
+document.addEventListener("click", (event) => {
+  if (
+    event.isTrusted &&
+    !event.target.closest("button[data-toggle],#volume,#prev,#next,#seek")
+  )
+    enableSound();
+});
+document.addEventListener("keydown", (event) => {
+  if (
+    event.isTrusted &&
+    !event.repeat &&
+    event.key === "Enter" &&
+    !event.target.closest("button,a,input,summary")
+  )
+    enableSound();
+});
 let dragging = false,
   restore = false;
 seek.addEventListener("pointerdown", () => {
