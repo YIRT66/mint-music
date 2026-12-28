@@ -75,7 +75,7 @@ function fallbackArt(track) {
   );
   return "/art/album-" + (n % 6) + ".webp";
 }
-function artwork(track) {
+export function artwork(track) {
   return (
     [
       track?.customCover,

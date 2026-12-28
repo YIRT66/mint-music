@@ -267,7 +267,7 @@ pub async fn request(
         .timeout(Duration::from_millis(
             timeout_ms.unwrap_or(40000).clamp(1000, 40000),
         ));
-    if !auth && !token.is_empty() {
+    if !auth && !token.is_empty() && path != "/v1/mobile/stage/direct" {
         req = req.bearer_auth(&token);
     }
     if let Some(value) = &body {
@@ -286,6 +286,7 @@ pub async fn request(
     }
     let resolve_id = request_id.filter(|id| {
         (path == "/v1/mobile/music/resolve"
+            || path == "/v1/mobile/stage/direct"
             || (method == "GET"
                 && [
                     "/v1/mobile/music/search?",

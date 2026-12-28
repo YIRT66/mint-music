@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "薄荷音乐",
-  "version": "2.3.5",
+  "version": "2.3.6",
   "identifier": "studio.mint.music.v2",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -30,13 +30,13 @@
         "enable": true,
         "scope": []
       },
-      "csp": "default-src 'self' ipc: http://ipc.localhost; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost https: data: blob:; media-src 'self' http://mintstream.localhost asset: http://asset.localhost https: blob:; connect-src 'self' http://mintstream.localhost ipc: http://ipc.localhost asset: http://asset.localhost blob:; object-src 'none'; base-uri 'none'; frame-src 'none'"
+      "csp": "default-src 'self' ipc: http://ipc.localhost; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost https: data: blob:; media-src 'self' http://mintstream.localhost asset: http://asset.localhost https: blob:; connect-src 'self' http://mintstream.localhost ipc: http://ipc.localhost asset: http://asset.localhost data: blob:; object-src 'none'; base-uri 'none'; frame-src https:"
     }
   },
   "bundle": {
     "active": true,
     "targets": ["nsis"],
-    "resources": ["MintAudio.exe", "OpenSource.txt"],
+    "resources": ["MintAudio.exe", "OpenSource.txt", "Folia-AGPL-3.0.txt"],
     "icon": ["icons/icon.ico", "icons/icon.png"],
     "windows": {
       "nsis": {

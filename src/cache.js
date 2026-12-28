@@ -189,8 +189,8 @@ export async function searchPage(source, q, page = 0, lists = false, signal) {
   return data;
 }
 export async function lyricText(track, force = false) {
-  if (sourceOf(track) === "bilibili") return "";
   const custom = await readData("lyrics." + track.id).catch(() => null);
+  if (sourceOf(track) === "bilibili") return custom || "";
   if (custom || track.lyrics || sourceOf(track) === "local")
     return custom || track.lyrics || "";
   const name = providerKey(sourceOf(track), "lrc:" + track.id);

@@ -25,3 +25,5 @@ config/*
 .DS_Store
 tests/
 website/assets/featured-*.js
+public/folia-local/
+Folia-v0.8.6-renderer-source.tar.gz

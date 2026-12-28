@@ -26,6 +26,7 @@ import {
   FilePlus2,
   Mic2,
   MonitorPlay,
+  Orbit,
 } from "lucide-react";
 import { Icon, Art, useUI, WindowButtons } from "./ui";
 import {
@@ -38,7 +39,7 @@ import {
 import { writeData } from "./platform";
 import { Backdrop, DesignButton } from "./PlayerDesign";
 
-function Timeline({ audio, current }) {
+export function Timeline({ audio, current }) {
   const { t } = useUI();
   const [position, setPosition] = useState(0),
     [length, setLength] = useState(0);
@@ -86,6 +87,7 @@ export function Bar({
   watchVideo,
   lyrics,
   queue,
+  enterStage,
 }) {
   const { t, prefs, update } = useUI();
   const { current, playing, audio, busy } = p;
@@ -210,6 +212,13 @@ export function Bar({
           <ListMusic size={21} />
           {p.queue.length}
         </button>
+        <Icon
+          className="stage-entry"
+          label={t("舞台模式", "Stage mode")}
+          onClick={enterStage}
+        >
+          <Orbit />
+        </Icon>
         <Icon label={t("展开播放器", "Expand player")} onClick={showLyrics}>
           {lyrics ? <Minimize2 /> : <Maximize2 />}
         </Icon>
@@ -218,6 +227,7 @@ export function Bar({
   );
 }
 export function Lyrics({
+  enterStage,
   player: p,
   close,
   lyricsData,
@@ -352,6 +362,9 @@ export function Lyrics({
               <I />
             </Icon>
           ))}
+          <Icon label={t("舞台模式", "Stage mode")} onClick={enterStage}>
+            <Orbit />
+          </Icon>
           <DesignButton track={current} />
           <Icon
             label={

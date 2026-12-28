@@ -104,6 +104,61 @@ export async function attachOutput(audio) {
   }
   if (!audio.paused) running(audio, true);
 }
+// 旁路监听已解码的信号。分析节点没有输出连接，不改变独立进程的路由。
+export function readStageEnergy(audio, now) {
+  const entry = nodes.get(audio);
+  if (!entry || audio.paused) return 0;
+  if (!entry.analyser) {
+    const analyser = entry.node.context.createAnalyser();
+    analyser.fftSize = 1024;
+    analyser.smoothingTimeConstant = 0.58;
+    entry.node.connect(analyser);
+    Object.assign(entry, {
+      analyser,
+      bins: new Uint8Array(analyser.frequencyBinCount),
+      level: 0,
+      at: -1,
+    });
+  }
+  const dt = now - entry.at;
+  if (dt >= 0 && dt < 0.024) return entry.level;
+  entry.at = now;
+  entry.analyser.getByteFrequencyData(entry.bins);
+  let sum = 0;
+  for (let i = 1; i <= 16; i++) sum += entry.bins[i];
+  const target = Math.min(1, Math.max(0, (sum / 16 - 62) / 160));
+  entry.level =
+    dt < 0 || dt > 0.4
+      ? target
+      : entry.level +
+        (target - entry.level) *
+          (1 - Math.exp(-dt / (target > entry.level ? 0.085 : 0.37)));
+  return entry.level;
+}
+// 从同一次 FFT 采样读取 Folia 使用的五个频段，不创建第二条音频输出。
+export function readStageBands(audio, time) {
+  const entry = nodes.get(audio);
+  if (!entry || audio.paused) return null;
+  const power = readStageEnergy(audio, time) * 255;
+  const { bins, analyser } = entry;
+  const step = analyser.context.sampleRate / analyser.fftSize;
+  function mean(lo, hi) {
+    const start = Math.max(1, Math.round(lo / step)),
+      end = Math.min(bins.length, Math.round(hi / step));
+    let total = 0;
+    for (let i = start; i < end; i++) total += bins[i];
+    return total / Math.max(1, end - start);
+  }
+  return {
+    power,
+    bass: mean(20, 150),
+    lowMid: mean(150, 400),
+    mid: mean(400, 1200),
+    vocal: mean(1000, 3500),
+    treble: mean(3500, 16000),
+    spectrum: bins,
+  };
+}
 export async function playOutput(audio) {
   await attachOutput(audio);
   return audio.play();

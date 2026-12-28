@@ -57,7 +57,10 @@ async function send(path, method, body, timeoutMs, signal) {
       if (requestId) signal.removeEventListener("abort", cancel);
     }
   }
-  const token = sessionStorage.getItem("mint.session");
+  const token =
+    path === "/v1/mobile/stage/direct"
+      ? null
+      : sessionStorage.getItem("mint.session");
   const deadline = AbortSignal.timeout(timeoutMs);
   let status = 0;
   try {
@@ -111,6 +114,7 @@ export async function api(
         error.status === 401 &&
         !error.failure &&
         !auth &&
+        path !== "/v1/mobile/stage/direct" &&
         path !== "/v1/auth/logout"
       ) {
         // 音源返回 401 时单独核对主账号，避免误清除仍有效的薄荷登录。

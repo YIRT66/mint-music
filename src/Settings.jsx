@@ -14,6 +14,7 @@ import {
   PanelTop,
   Image as ImageIcon,
   AlignCenter,
+  Orbit,
 } from "lucide-react";
 import {
   useUI,
@@ -23,6 +24,7 @@ import {
   Language,
   Art,
 } from "./ui";
+import { EngineSetting } from "./FoliaStage";
 import { Picker } from "./Picker";
 import { LyricsSettings } from "./DesktopLyrics";
 import { Release, ReleaseNotes } from "./Onboarding";
@@ -35,6 +37,7 @@ export const layouts = [
   ["cover", "封面", "Artwork", ImageIcon],
   ["vinyl", "黑胶", "Vinyl", Disc3],
   ["focus", "纯歌词", "Lyrics", AlignCenter],
+  ["stage", "舞台模式", "Stage", Orbit],
 ];
 export function Settings({
   account,
@@ -143,10 +146,21 @@ export function Settings({
                 <button
                   key={id}
                   aria-pressed={prefs.playerStyle === id}
-                  onClick={() => update({ playerStyle: id })}
+                  onClick={() =>
+                    update({
+                      playerStyle: id,
+                      ...(id === "stage" && prefs.playerStyle !== "stage"
+                        ? { stageReturn: prefs.playerStyle }
+                        : {}),
+                    })
+                  }
                 >
                   <div className={"layout-thumb " + id}>
-                    {id !== "focus" && <Art track={player.current} />}
+                    {id === "stage" ? (
+                      <Orbit size={34} />
+                    ) : (
+                      id !== "focus" && <Art track={player.current} />
+                    )}
                     <div>
                       <i />
                       <i />
@@ -157,6 +171,7 @@ export function Settings({
                 </button>
               ))}
             </div>
+            <EngineSetting />
             <label className="setting-line volume-line">
               {t("歌词字号", "Lyric size")}
               <input
@@ -177,7 +192,20 @@ export function Settings({
               label={t("显示歌词翻译", "Show translations")}
             />
             <Toggle field="karaoke" label={t("逐字高亮", "Highlight words")} />
-            <PlayerDetails />
+            {prefs.playerStyle === "stage" ? (
+              <>
+                <Toggle
+                  field="stageParticles"
+                  label={t("舞台粒子", "Stage particles")}
+                />
+                <Toggle
+                  field="stageHide"
+                  label={t("播放时自动隐藏控件", "Auto-hide stage controls")}
+                />
+              </>
+            ) : (
+              <PlayerDetails />
+            )}
             <div className="design-bottom">
               <button
                 className="link"
@@ -193,6 +221,29 @@ export function Settings({
                         "lyricAlign",
                         "coverShadow",
                         "playerStyle",
+                        "stageReturn",
+                        "stageEngine",
+                        "foliaMode",
+                        "foliaBackground",
+                        "foliaTone",
+                        "foliaEdition",
+                        "stageScene",
+                        "stageDirector",
+                        "stageArtwork",
+                        "stageFace",
+                        "stageLayout",
+                        "stageEffects",
+                        "stageEditions",
+                        "stageInterlude",
+                        "stageCamera",
+                        "stageRoute",
+                        "stageDistance",
+                        "stageMotion",
+                        "stageCameraStrength",
+                        "stageStrength",
+                        "stagePalette",
+                        "stageHide",
+                        "stageParticles",
                         "lyricScale",
                         "translation",
                         "karaoke",

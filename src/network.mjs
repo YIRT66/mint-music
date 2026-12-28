@@ -18,6 +18,7 @@ const permanentMessage =
 // 只有明确只读的接口能重试。平台有时也用 502 表示歌曲不可播放。
 export function requestLimits(path, method) {
   const route = path.split("?")[0];
+  if (route === "/v1/mobile/stage/direct") return [5200];
   if (method === "POST" && route === resolvePath) return [14000, 23000];
   if (method === "POST" && route === "/v1/mobile/music/lyrics")
     return [12000, 18000];

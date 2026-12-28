@@ -13,6 +13,7 @@ import "./refine.css";
 import "./studio.css";
 import "./experience.css";
 import "./bili.css";
+import "./stage.css";
 import { MiniPlayer } from "./MiniPlayer";
 import { normalizeDesign, designDefaults } from "./PlayerDesign";
 

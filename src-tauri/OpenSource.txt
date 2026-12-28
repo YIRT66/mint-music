@@ -1,4 +1,47 @@
+薄荷音乐 2.3.6 · Folia 歌词舞台
+
+Folia v0.8.6 © 2026 chthollyphile 与各位贡献者
+https://github.com/chthollyphile/folia-major/tree/v0.8.6
+本发行版集成原版歌词渲染器、分词、样式参数和背景。组合发行版遵循 GNU AGPL v3，全文见随附的 Folia-AGPL-3.0.txt。
+薄荷音乐原创部分保留 MIT 许可。完整构建说明、改动、依赖及对应源码见
+https://github.com/YIRT66/mint-music/releases/tag/v2.3.6
+https://github.com/YIRT66/mint-music/tree/v2.3.6/integrations/folia-tools
+本程序不提供任何担保。Folia 内置群唱素材说明与第三方许可见发行页的源码包。
+
+## 歌词舞台 · 实景摄影
+
+图片来自 Wikimedia Commons 的摄影原作。以下文件经缩放、裁切及 JPEG 压缩后存入 `public/stage-art/`，播放时会按画幅取景和叠化。各照片保留原署名与许可。
+
+- [polar.jpg](https://commons.wikimedia.org/wiki/File:Image_of_aurora_at_night_from_the_ISS_01.jpg) · Scott Kelly / NASA · ISS046-E-15697 · 美国联邦机构公有领域作品（美国）
+- [glacier.jpg](https://commons.wikimedia.org/wiki/File:Jackson_Glacier_at_Sunrise_-_Flickr_-_GlacierNPS.jpg) · Glacier National Park / NPS · 美国联邦机构公有领域作品（美国）
+- [valley.jpg](https://commons.wikimedia.org/wiki/File:Half_dome_at_sunset_in_Yosemite_National_Park._NPS-Damon_Joyce_%2818657742316%29.jpg) · Damon Joyce / NPS · 美国联邦机构公有领域作品（美国）
+- [tokyo.jpg](https://commons.wikimedia.org/wiki/File:Tokyo_aerial_night.jpg) · LuxTonnerre · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)
+- [metropolis.jpg](https://commons.wikimedia.org/wiki/File:Aerial_view_of_Tokyo_at_night;_2017_%281%29.jpg) · MIKI Yoshihito · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)
+- [surf.jpg](https://commons.wikimedia.org/wiki/File:Ruby_Beach_rocks_and_waves.jpg) · Ron Clausen · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+- [starscape.jpg](https://commons.wikimedia.org/wiki/File:Milky_Way_Over_Rocky_Mountain_National_Park_%2826367177284%29.jpg) · Jeremy M. White / NPS · 美国联邦机构公有领域作品（美国）
+- [mist.jpg](https://commons.wikimedia.org/wiki/File:Fog_in_the_Mountains_%2835030532643%29.jpg) · Shenandoah National Park / NPS · 美国联邦机构公有领域作品（美国）
+- [flare.jpg](https://commons.wikimedia.org/wiki/File:20221128_Mauna_Loa_Northeast_Rift_Zone_USGS.jpg) · USGS · 美国联邦机构公有领域作品（美国）
+
 薄荷音乐 2.3 · 新增开源组件
+
+歌词舞台 · 字体与图像
+
+得意黑 Smiley Sans · atelierAnchor · https://github.com/atelier-anchor/smiley-sans
+马善政 Ma Shan Zheng · https://github.com/google/fonts/tree/main/ofl/mashanzheng
+龙藏体 Long Cang · https://github.com/google/fonts/tree/main/ofl/longcang
+站酷小薇 ZCOOL XiaoWei · https://github.com/google/fonts/tree/main/ofl/zcoolxiaowei
+站酷快乐 ZCOOL KuaiLe · https://github.com/google/fonts/tree/main/ofl/zcoolkuaile
+字体均为原版文件，遵循 SIL Open Font License 1.1。对应版权和完整许可随应用网页资源 fonts 目录一同分发。
+
+星月夜 · Vincent van Gogh · https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg
+神奈川冲浪里 · 葛饰北斋 · https://commons.wikimedia.org/wiki/File:The_Great_Wave_off_Kanagawa.jpg
+日出·印象 · Claude Monet · https://commons.wikimedia.org/wiki/File:Claude_Monet,_Impression,_soleil_levant.jpg
+睡莲 · Claude Monet · https://commons.wikimedia.org/wiki/File:Monet_Water_Lilies_1916.jpg
+杏花 · Vincent van Gogh · https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Almond_blossom_-_Google_Art_Project.jpg
+蓝色星球 · NASA / Apollo 17 crew · https://commons.wikimedia.org/wiki/File:The_Blue_Marble_(remastered).jpg
+银河中心 · NASA/JPL-Caltech/ESA/CXC/STScI · https://images.nasa.gov/details/PIA12348
+蟹状星云 · ESA/Herschel/PACS/MESS Key Programme Supernova Remnant Team, NASA, ESA and Allison Loll/Jeff Hester Arizona State University · https://science.nasa.gov/image-detail/amf-pia17563/
+图像保留各来源的权利与署名，应用的代码许可不涵盖第三方素材。
 
 CPAL 0.16.0 · https://github.com/RustAudio/cpal
 Apache-2.0

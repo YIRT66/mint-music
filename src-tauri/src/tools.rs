@@ -84,6 +84,48 @@ pub async fn smart_search(
     if window.label() != "main" || query.chars().count() > 300 || model.len() > 150 {
         return Err("请检查搜索内容或模型名".into());
     }
+    chat(
+        endpoint,
+        model,
+        api_key,
+        query,
+        "根据用户对音乐的描述，给出最可能的一首歌的歌名和歌手，用空格分隔，只输出搜索关键词。",
+        80,
+        150,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn stage_direction(
+    window: tauri::WebviewWindow,
+    endpoint: String,
+    model: String,
+    api_key: String,
+    query: String,
+    instruction: String,
+) -> Result<String, String> {
+    if window.label() != "main"
+        || query.len() > 64000
+        || instruction.len() > 3000
+        || model.trim().is_empty()
+        || model.len() > 150
+        || endpoint.len() > 2048
+    {
+        return Err("请检查分镜请求和模型设置".into());
+    }
+    chat(endpoint, model, api_key, query, &instruction, 2000, 12000).await
+}
+
+async fn chat(
+    endpoint: String,
+    model: String,
+    api_key: String,
+    query: String,
+    instruction: &str,
+    limit: usize,
+    chars: usize,
+) -> Result<String, String> {
     let mut url = reqwest::Url::parse(&endpoint).map_err(|_| "地址格式不正确")?;
     if !(url.scheme() == "https"
         || (url.scheme() == "http" && matches!(url.host_str(), Some("127.0.0.1" | "localhost"))))
@@ -94,25 +136,30 @@ pub async fn smart_search(
     {
         return Err("请填写 HTTPS 地址或本机服务地址".into());
     }
-    if !url.path().ends_with("/chat/completions") {
+    let path = url.path().trim_end_matches('/').to_owned();
+    url.set_path(&path);
+    if !path.ends_with("/chat/completions") {
         url.set_path(&format!(
             "{}/chat/completions",
             url.path().trim_end_matches('/')
         ))
     }
     let http = reqwest::Client::builder()
-        .timeout(Duration::from_secs(24))
+        .timeout(Duration::from_secs(if limit > 80 { 65 } else { 24 }))
         .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|_| "无法初始化服务")?;
-    let mut request=http.post(url).json(&json!({"model":model,"stream":false,"max_tokens":80,"messages":[{"role":"system","content":"根据用户对音乐的描述，给出最可能的一首歌的歌名和歌手，用空格分隔，只输出搜索关键词。"},{"role":"user","content":query}]}));
+    let mut request = http.post(url).json(&json!({
+        "model": model, "stream": false, "max_tokens": limit,
+        "messages": [{"role":"system","content":instruction},{"role":"user","content":query}]
+    }));
     if !api_key.is_empty() {
         request = request.bearer_auth(api_key)
     }
     let result: Value = request
         .send()
         .await
-        .map_err(|_| "无法连接搜索引擎")?
+        .map_err(|_| "无法连接模型服务")?
         .error_for_status()
         .map_err(|e| {
             format!(
@@ -122,11 +169,11 @@ pub async fn smart_search(
         })?
         .json()
         .await
-        .map_err(|_| "无法读取搜索建议")?;
+        .map_err(|_| "无法读取模型响应")?;
     result["choices"][0]["message"]["content"]
         .as_str()
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .map(|s| s.chars().take(150).collect())
-        .ok_or_else(|| "未得到搜索关键词".to_string())
+        .map(|s| s.chars().take(chars).collect())
+        .ok_or_else(|| "模型没有返回内容".to_string())
 }

@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useState,
   useEffect,
   useLayoutEffect,
@@ -11,6 +13,7 @@ import {
   UsersRound,
   TvMinimalPlay,
   LayoutGrid,
+  Orbit,
   Compass,
   Radio,
   Heart,
@@ -89,6 +92,8 @@ import { showSiteList } from "./MusicSite";
 import { designStyle, designInk } from "./PlayerDesign";
 import { usePlayerMotion } from "./usePlayerMotion";
 
+const LyricStage = lazy(() => import("./LyricStage"));
+
 export function PlayerApp({ replay }) {
   const { t, prefs, update, sourceLabel, reduced } = useUI(),
     source = prefs.source,
@@ -123,6 +128,7 @@ export function PlayerApp({ replay }) {
     [importing, setImporting] = useState(false),
     [drawer, showQueue] = useState(false),
     [lyrics, setLyrics] = useState(false),
+    [stageLanding, setStageLanding] = useState(null),
     [toast, setToast] = useState(""),
     [menu, setMenu] = useState(null),
     [create, setCreate] = useState(null),
@@ -205,7 +211,7 @@ export function PlayerApp({ replay }) {
     fullscreen,
     lyrics,
     listenList,
-    prefs.playerStyle,
+    stageLanding ? "stage" : prefs.playerStyle,
     drawer,
   );
   const [roomContainer, setRoomContainer] = useState(null);
@@ -287,11 +293,13 @@ export function PlayerApp({ replay }) {
       setExiting(true);
       transition.current = setTimeout(() => {
         setLyrics(false);
+        setStageLanding(null);
         setExiting(false);
       }, 260);
     } else {
       setExiting(false);
       setLyrics(open);
+      if (!open) setStageLanding(null);
     }
   }
   useEffect(() => () => clearTimeout(transition.current), []);
@@ -353,6 +361,8 @@ export function PlayerApp({ replay }) {
         current: barTrack,
         queue: radio,
         radio: true,
+        pendingRadio: true,
+        enqueue: (track) => setRadio((rows) => unique([...rows, track])),
         changeQueue: setRadio,
         toggle: playRadio,
         skip: (delta) =>
@@ -370,7 +380,27 @@ export function PlayerApp({ replay }) {
   const libraryOf = (track) =>
     isBili(track) ? bili : sourceOf(track) === "local" ? local : cloud;
   const activeLib = libraryOf(barTrack);
-  const listening = lyrics && isBili(barTrack);
+  const onStage = lyrics && (!!stageLanding || prefs.playerStyle === "stage");
+  const listening = lyrics && !onStage && isBili(barTrack);
+  function enterLyricStage(landing = "pv") {
+    if (landing !== "wall" && selected && !radio.length) {
+      playRadio();
+      return;
+    }
+    if (isBili(barTrack)) setWatch(false);
+    showQueue(false);
+    setStageLanding(landing);
+    showLyrics(true);
+  }
+  function returnFromStage() {
+    setStageLanding(null);
+    if (prefs.playerStyle === "stage")
+      update({
+        playerStyle: ["cover", "vinyl", "focus"].includes(prefs.stageReturn)
+          ? prefs.stageReturn
+          : "cover",
+      });
+  }
   function listenFull(full) {
     setWatch(false);
     showQueue(false);
@@ -1491,13 +1521,21 @@ export function PlayerApp({ replay }) {
         (fullscreen ? " theatre" : "")
       }
     >
-      <aside className="sidebar">
+      <aside className="sidebar" inert={onStage}>
         <div className="side-top" data-tauri-drag-region="">
           <Brand />
         </div>
         <nav>
           {navButton("home", Compass)}
           {navButton("radio", Radio)}
+          <button
+            className="nav-item"
+            title={t("歌词舞台", "Lyric stage")}
+            onClick={() => enterLyricStage("wall")}
+          >
+            <Orbit />
+            <span>{t("歌词舞台", "Lyric stage")}</span>
+          </button>
           {navButton("bili", TvMinimalPlay)}
           {navButton("community", UsersRound)}
           <h3>{t("我的音乐", "Library")}</h3>
@@ -1561,7 +1599,7 @@ export function PlayerApp({ replay }) {
           </button>
         </div>
       </aside>
-      <div className="workspace">
+      <div className="workspace" inert={onStage}>
         <header className="topbar" data-tauri-drag-region="">
           <Icon
             label={t("切换侧栏", "Toggle sidebar")}
@@ -1633,7 +1671,43 @@ export function PlayerApp({ replay }) {
           </div>
         </div>
       </div>
-      {listening ? (
+      {onStage ? (
+        <Suspense
+          fallback={<div className="immersive lyric-stage" aria-busy="true" />}
+        >
+          <LyricStage
+            player={barPlayer}
+            initialView={stageLanding || "pv"}
+            returnFromStage={returnFromStage}
+            collection={{
+              tracks: isBili(barTrack) ? bili.db.tracks : tracks,
+              radio: isBili(barTrack) ? emptyTracks : radio,
+              liked: isBili(barTrack)
+                ? bili.db.tracks.filter((s) => bili.db.liked.includes(s.id))
+                : likes,
+              recent: isBili(barTrack)
+                ? bili.db.history
+                    .map((id) => bili.db.tracks.find((s) => s.id === id))
+                    .filter(Boolean)
+                : currentRows,
+            }}
+            lyricsData={lyricsData}
+            exiting={exiting}
+            close={() => {
+              showQueue(false);
+              showLyrics(false);
+            }}
+            liked={activeLib.db.liked.includes(barTrack.id)}
+            like={() => barTrack.id && like(barTrack)}
+            queue={drawer}
+            showQueue={() => showQueue(!drawer)}
+            fullscreen={fullscreen}
+            toggleFullscreen={() => toggleFullscreen()}
+            openArtist={() => openArtist(barTrack)}
+            watchVideo={isBili(barTrack) ? watchVideo : null}
+          />
+        </Suspense>
+      ) : listening ? (
         <BiliListening
           player={barPlayer}
           close={() => showLyrics(false)}
@@ -1647,6 +1721,7 @@ export function PlayerApp({ replay }) {
       ) : (
         lyrics && (
           <Lyrics
+            enterStage={() => enterLyricStage("pv")}
             player={barPlayer}
             openArtist={openArtist}
             fullscreen={fullscreen}
@@ -1658,35 +1733,38 @@ export function PlayerApp({ replay }) {
         )
       )}
       {drawer && <Queue player={barPlayer} close={() => showQueue(false)} />}
-      <Bar
-        player={barPlayer}
-        openArtist={openArtist}
-        liked={activeLib.db.liked.includes(barTrack.id)}
-        like={(track) => (track.id ? like(track) : playRadio())}
-        lyrics={lyrics}
-        queue={listening ? listenList : drawer}
-        watchVideo={watchVideo}
-        showLyrics={() => {
-          if (isBili(barTrack)) {
-            if (lyrics && !exiting) showLyrics(false);
-            else listenFull(false);
-            return;
+      {!onStage && (
+        <Bar
+          enterStage={() => enterLyricStage("pv")}
+          player={barPlayer}
+          openArtist={openArtist}
+          liked={activeLib.db.liked.includes(barTrack.id)}
+          like={(track) => (track.id ? like(track) : playRadio())}
+          lyrics={lyrics}
+          queue={listening ? listenList : drawer}
+          watchVideo={watchVideo}
+          showLyrics={() => {
+            if (isBili(barTrack)) {
+              if (lyrics && !exiting) showLyrics(false);
+              else listenFull(false);
+              return;
+            }
+            if (selected) {
+              playRadio();
+              if (!radio.length) return;
+            }
+            showQueue(false);
+            showLyrics(!lyrics || exiting);
+          }}
+          showQueue={() =>
+            listening
+              ? setListenList((v) => !v)
+              : selected && !radio.length
+                ? playRadio()
+                : showQueue(!drawer)
           }
-          if (selected) {
-            playRadio();
-            if (!radio.length) return;
-          }
-          showQueue(false);
-          showLyrics(!lyrics || exiting);
-        }}
-        showQueue={() =>
-          listening
-            ? setListenList((v) => !v)
-            : selected && !radio.length
-              ? playRadio()
-              : showQueue(!drawer)
-        }
-      />
+        />
+      )}
       {verified && (
         <Listening
           key={owner}

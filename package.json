@@ -1,6 +1,6 @@
 {
   "name": "mint-music-desktop",
-  "version": "2.3.5",
+  "version": "2.3.6",
   "author": "Mint Music",
   "private": true,
   "type": "module",
@@ -9,13 +9,12 @@
     "build": "vite build",
     "build:audio": "node tools/build-audio.mjs",
     "desktop": "npm run build:audio && tauri dev",
-    "package": "npm run build:audio && tauri build --bundles nsis"
+    "package": "npm run build:audio && tauri build --bundles nsis",
+    "build:folia": "node tools/build-folia.mjs"
   },
   "dependencies": {
-    "@gsap/react": "^2.1.2",
     "@tauri-apps/api": "^2.13.0",
     "fuse.js": "^7.5.0",
-    "gsap": "^3.15.1",
     "idb-keyval": "6.2.2",
     "lucide-react": "^0.468.0",
     "music-metadata": "^11.16.1",
@@ -30,11 +29,11 @@
     "prettier": "^3.10.3",
     "vite": "^7.3.8"
   },
-  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/YIRT66/mint-music.git"
   },
   "homepage": "https://music.tyxowo.top",
-  "description": "Windows music player with synced lyrics and independent audio output."
+  "description": "Windows music player with synced lyrics and independent audio output.",
+  "license": "AGPL-3.0-only"
 }

@@ -164,6 +164,7 @@ fn main() {
             media::biography,
             tools::global_keys,
             tools::smart_search,
+            tools::stage_direction,
             desktop::open_browser,
             music_site::music_site,
             netease::netease_request,

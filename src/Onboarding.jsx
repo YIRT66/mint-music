@@ -1,6 +1,4 @@
-import { useState, useRef, useEffect } from "react";
-import { gsap } from "gsap";
-import { useGSAP } from "@gsap/react";
+import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -29,7 +27,6 @@ import { Wave } from "./Wave";
 import { originals } from "./core.mjs";
 import { playOutput, detachOutput } from "./audioOutput";
 import { author } from "./platform";
-gsap.registerPlugin(useGSAP);
 
 function Preview({ step }) {
   const { t, prefs, sourceLabel } = useUI();
@@ -145,11 +142,11 @@ export function ReleaseNotes() {
   const { t } = useUI();
   return (
     <div className="notes">
-      <strong>{t("薄荷音乐", "Mint Music")} 2.3.5</strong>
+      <strong>{t("薄荷音乐", "Mint Music")} 2.3.6</strong>
       <p>
         {t(
-          "切换全屏时，封面和歌词会平滑跟随。曲库同步现已支持压缩传输。",
-          "Smoother full-screen transitions and compressed library sync.",
+          "歌词舞台新增 Folia 的 20 种歌词样式和 6 种背景，可随时切回薄荷。",
+          "Explore 20 Folia lyric styles and six backgrounds, or switch back to Mint.",
         )}
       </p>
       <button className="link" onClick={author}>
@@ -171,45 +168,59 @@ export function Onboarding({ finish, replay }) {
     t("播放偏好", "Playback"),
     t("准备好了", "All set"),
   ];
-  useGSAP(
-    () => {
-      if (reduced) return;
-      if (step === 0) {
-        gsap
-          .timeline({ defaults: { ease: "power3.out" } })
-          .from(
-            ".hello span",
-            {
-              autoAlpha: 0,
-              y: 25,
-              filter: "blur(9px)",
-              duration: 1.36,
-              stagger: 0.23,
-            },
-            0.15,
-          )
-          .to(
-            ".hello",
-            { autoAlpha: 0, y: -20, duration: 0.58, ease: "power2.inOut" },
-            2.9,
-          )
-          .fromTo(
-            ".welcome > *",
-            { autoAlpha: 0, y: 22 },
-            { autoAlpha: 1, y: 0, stagger: 0.115, duration: 0.9 },
-            3.25,
-          );
-      } else
-        gsap.from(".step-body > *, .step-actions, .finishing > *", {
-          opacity: 0,
-          y: 18,
-          duration: 0.55,
-          stagger: 0.065,
-          ease: "power3.out",
-        });
-    },
-    { scope, dependencies: [step, reduced], revertOnUpdate: true },
-  );
+  useLayoutEffect(() => {
+    if (reduced) return;
+    const animations = [];
+    function animate(
+      selector,
+      frames,
+      duration,
+      delay = 0,
+      stagger = 0,
+      easing = "cubic-bezier(.17,.84,.25,1)",
+    ) {
+      scope.current.querySelectorAll(selector).forEach((el, i) => {
+        animations.push(
+          el.animate(frames, {
+            duration,
+            delay: delay + i * stagger,
+            fill: "both",
+            easing,
+          }),
+        );
+      });
+    }
+    const enter = (y) => [
+      { opacity: 0, visibility: "hidden", translate: "0 " + y + "px" },
+      { opacity: 1, visibility: "visible", translate: "0 0" },
+    ];
+    if (step === 0) {
+      const intro = enter(25);
+      intro[0].filter = "blur(9px)";
+      intro[1].filter = "blur(0)";
+      animate(".hello span", intro, 1360, 150, 230);
+      animate(
+        ".hello",
+        [
+          { opacity: 1, translate: "0 0" },
+          { opacity: 0, translate: "0 -20px", visibility: "hidden" },
+        ],
+        580,
+        2900,
+        0,
+        "ease-in-out",
+      );
+      animate(".welcome > *", enter(22), 900, 3250, 115);
+    } else
+      animate(
+        ".step-body > *, .step-actions, .finishing > *",
+        enter(18),
+        550,
+        0,
+        65,
+      );
+    return () => animations.forEach((animation) => animation.cancel());
+  }, [step, reduced]);
   async function complete() {
     if (ending.current) return;
     ending.current = true;
