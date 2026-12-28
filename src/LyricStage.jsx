@@ -1,3 +1,4 @@
+import { matches } from "./shortcuts.mjs";
 import { useState, useRef, useEffect, useLayoutEffect, useMemo } from "react";
 import {
   ChevronDown,
@@ -608,16 +609,22 @@ export default function LyricStage({
   useEffect(() => {
     function key(e) {
       if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        document.documentElement.hasAttribute("data-binding")
+      )
+        return;
+      if (
         e
           .composedPath()
           .some((el) =>
             el?.matches?.("input,textarea,select,[contenteditable=true]"),
           ) &&
-        e.key !== "Escape"
+        !matches(e, prefs, "back")
       )
         return;
       if (
-        e.key === "Escape" &&
+        matches(e, prefs, "back") &&
         !panel &&
         !queue &&
         !fullscreen &&
@@ -630,7 +637,7 @@ export default function LyricStage({
         return;
       }
       if (
-        e.key === "Escape" &&
+        matches(e, prefs, "back") &&
         !panel &&
         e.target.closest("input") &&
         view !== "wall"
@@ -641,20 +648,30 @@ export default function LyricStage({
         else close();
         return;
       }
-      if (e.key === "Escape" && panel) {
+      if (matches(e, prefs, "back") && panel) {
         e.preventDefault();
         e.stopPropagation();
         setPanel("");
         return;
       }
+      if (e.metaKey || e.target.closest("input,textarea,select")) return;
       if (
-        e.ctrlKey ||
-        e.altKey ||
-        e.metaKey ||
-        e.target.closest("input,textarea,select")
-      )
-        return;
-      if (
+        !e.ctrlKey &&
+        !e.altKey &&
+        !e.shiftKey &&
+        ![
+          "prev",
+          "next",
+          "toggle",
+          "faster",
+          "slower",
+          "normal",
+          "full",
+          "wall",
+          "pv",
+          "back",
+          "search",
+        ].some((id) => matches(e, prefs, id)) &&
         view === "single" &&
         !panel &&
         !queue &&
@@ -666,12 +683,12 @@ export default function LyricStage({
         p.skip(e.key === "ArrowLeft" ? -1 : 1);
         return;
       }
-      if (e.key.toLowerCase() === "b" && !e.repeat) {
+      if (matches(e, prefs, "wall") && !e.repeat) {
         e.preventDefault();
         go(view === "wall" ? "single" : "wall");
         return;
       }
-      if (e.key.toLowerCase() === "v" && !e.repeat) {
+      if (matches(e, prefs, "pv") && !e.repeat) {
         wake();
         if (view !== "pv") {
           go("pv");
@@ -696,6 +713,7 @@ export default function LyricStage({
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
   }, [
+    prefs.shortcuts,
     panel,
     folia,
     selected,
@@ -711,7 +729,7 @@ export default function LyricStage({
   ]);
   function seek(time) {
     if (audio.src || audio.duration) {
-      audio.currentTime = time;
+      audio.currentTime = Math.max(0, time);
       setPanel("");
     }
   }

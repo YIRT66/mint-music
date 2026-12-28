@@ -1,3 +1,6 @@
+import { matches, nextSpeed } from "./shortcuts.mjs";
+import { ShellArt } from "./RadioBackdrop";
+import { useUpdates, UpdateMessage } from "./Updates";
 import {
   lazy,
   Suspense,
@@ -43,6 +46,7 @@ import {
 } from "./ui";
 import { Login, Policy, Platforms } from "./Account";
 import { useLyrics, useDesktopLyrics } from "./DesktopLyrics";
+import { timedLyrics } from "./lyrics.mjs";
 import { Community, AccountTools, Publish } from "./Social";
 import { Tools, useKeys } from "./Tools";
 import { Settings } from "./Settings";
@@ -86,7 +90,14 @@ import { TrackList, TrackActions, NewList, Home, Albums } from "./Library";
 import { Bar, Queue, Lyrics } from "./Playback";
 import { ArtistPage, AlbumPage, Browse } from "./Catalog";
 import { RadioPage } from "./Radio";
-import { setLocalNetease, usesLocalNetease, checkNetease } from "./netease";
+import {
+  setLocalNetease,
+  usesLocalNetease,
+  checkNetease,
+  localRequest,
+} from "./netease";
+import { completePlaylist } from "./imports.mjs";
+import { credits, asArtist } from "./catalogData.mjs";
 import { invalidateProvider } from "./cache";
 import { showSiteList } from "./MusicSite";
 import { designStyle, designInk } from "./PlayerDesign";
@@ -95,6 +106,7 @@ import { usePlayerMotion } from "./usePlayerMotion";
 const LyricStage = lazy(() => import("./LyricStage"));
 
 export function PlayerApp({ replay }) {
+  const updates = useUpdates();
   const { t, prefs, update, sourceLabel, reduced } = useUI(),
     source = prefs.source,
     online = source !== "local";
@@ -371,11 +383,18 @@ export function PlayerApp({ replay }) {
             : playRadio(),
       }
     : player;
-  const lyricsData = useLyrics(
+  const rawLyrics = useLyrics(
     barTrack,
     !!barTrack.id && (lyrics || prefs.desktopLyrics),
   );
-  useDesktopLyrics(barPlayer, lyricsData.lines, notify);
+  useDesktopLyrics(barPlayer, rawLyrics.lines, notify);
+  const lyricsData = {
+    ...rawLyrics,
+    lines: useMemo(
+      () => timedLyrics(rawLyrics.lines, prefs.lyricsOffset),
+      [rawLyrics.lines, prefs.lyricsOffset],
+    ),
+  };
   useKeys(barPlayer, notify);
   const libraryOf = (track) =>
     isBili(track) ? bili : sourceOf(track) === "local" ? local : cloud;
@@ -1011,14 +1030,51 @@ export function PlayerApp({ replay }) {
       go("playlist", item.id);
       return;
     }
-    if (item.music?.length) {
+    if (
+      item.music?.length &&
+      !(
+        ["kugou", "kugou-concept"].includes(item.provider) &&
+        item.id &&
+        item.music.some((t) => !t.title || !t.duration)
+      )
+    ) {
       go("collection", item);
       return;
     }
     const id = ++loadId.current;
     setOpening(true);
     try {
-      const result = await getPlaylist(item, item.provider || source);
+      let result = await getPlaylist(item, item.provider || source);
+      if (
+        (item.provider || source) === "netease" &&
+        usesLocalNetease() &&
+        result.trackIds?.length
+      ) {
+        const valid = () => id === loadId.current;
+        result = await completePlaylist(
+          result,
+          async (ids) => {
+            try {
+              return (
+                await localRequest({ action: "details", id: ids.join(",") })
+              ).data;
+            } catch {
+              return { music: [] };
+            }
+          },
+          valid,
+        );
+        if (valid() && result.total > result.music.length)
+          notify(
+            t(
+              "部分歌曲暂不可用，已读取 ",
+              "Some tracks are unavailable. Loaded ",
+            ) +
+              result.music.length +
+              " / " +
+              result.total,
+          );
+      }
       if (id === loadId.current)
         go("collection", { ...item, music: result.music || [] });
     } catch (e) {
@@ -1057,7 +1113,10 @@ export function PlayerApp({ replay }) {
       go("bili", track.artist);
       return;
     }
-    if (track?.artist) go("artist", track);
+    if (track?.artist) {
+      const artists = credits(track);
+      go("artist", artists.length > 1 ? asArtist(track, artists[0]) : track);
+    }
   }
   function openAlbum(item) {
     if (item?.name) go("album", item);
@@ -1081,24 +1140,47 @@ export function PlayerApp({ replay }) {
     function keydown(e) {
       if (
         e.defaultPrevented ||
+        e.isComposing ||
+        document.documentElement.hasAttribute("data-binding") ||
         document.querySelector("dialog[open],.track-popover") ||
         e.target.closest(
           "input,textarea,select,[contenteditable],[role=listbox],[role=combobox]",
         )
       )
         return;
+      const hit = (id) => matches(e, prefs, id);
+      const speedAction = ["faster", "slower", "normal"].find(hit);
+      if (speedAction) {
+        e.preventDefault();
+        if (!e.repeat) {
+          const speed = nextSpeed(prefs.speed, speedAction);
+          update({ speed });
+          notify(speed + " ×");
+        }
+        return;
+      }
+      if (!onStage && (hit("wall") || hit("pv"))) {
+        const landing = hit("wall") ? "wall" : "pv";
+        e.preventDefault();
+        if (!e.repeat) enterLyricStage(landing);
+        return;
+      }
       if (document.fullscreenElement?.classList.contains("bili-picture")) {
-        if (e.key === "Escape" || e.key === "F11") {
+        if (hit("back") || hit("full")) {
           e.preventDefault();
           document.exitFullscreen().catch(() => {});
         }
-        if (e.code === "Space" && !e.target.closest("button")) {
+        if (
+          hit("toggle") &&
+          !e.repeat &&
+          (e.code !== "Space" || !e.target.closest("button"))
+        ) {
           e.preventDefault();
           player.toggle();
         }
         return;
       }
-      if (e.key === "F11") {
+      if (hit("full")) {
         const movie = document.querySelector(".bili-picture video");
         if (movie && !lyrics) {
           e.preventDefault();
@@ -1110,19 +1192,25 @@ export function PlayerApp({ replay }) {
         else toggleFullscreen();
         return;
       }
-      if (e.key === "Escape") {
+      if (hit("back")) {
+        e.preventDefault();
         if (drawer) showQueue(false);
         else if (fullscreen) toggleFullscreen(false);
         else if (lyrics) showLyrics(false);
         else navigateBack();
       }
-      if (e.code === "Space" && !e.target.closest("button")) {
+      if (
+        hit("toggle") &&
+        !e.repeat &&
+        (e.code !== "Space" || !e.target.closest("button"))
+      ) {
         e.preventDefault();
         barPlayer.toggle();
       }
-      if (e.ctrlKey && ["ArrowLeft", "ArrowRight"].includes(e.key)) {
+      if (hit("prev") || hit("next")) {
+        const direction = hit("prev") ? -1 : 1;
         e.preventDefault();
-        barPlayer.skip(e.key === "ArrowLeft" ? -1 : 1);
+        barPlayer.skip(direction);
       }
     }
     document.addEventListener("keydown", keydown);
@@ -1163,7 +1251,7 @@ export function PlayerApp({ replay }) {
     if (page === "artist")
       return (
         <ArtistPage
-          key={data.artist}
+          key={[sourceOf(data), data.artistId, data.artist].join(":")}
           track={data}
           {...{ tracks, renderTracks, player, openAlbum, owner }}
         />
@@ -1171,6 +1259,7 @@ export function PlayerApp({ replay }) {
     if (page === "album")
       return (
         <AlbumPage
+          key={[data.provider, data.albumId, data.name].join(":")}
           item={data}
           {...{ tracks, renderTracks, player, openArtist }}
         />
@@ -1316,6 +1405,7 @@ export function PlayerApp({ replay }) {
         account
       ) : (
         <Settings
+          updates={updates}
           {...{
             account,
             deadline,
@@ -1512,7 +1602,8 @@ export function PlayerApp({ replay }) {
   }
   return (
     <main
-      style={designStyle(prefs)}
+      style={{ ...designStyle(prefs), "--shell-alpha": prefs.shellAlpha + "%" }}
+      data-material={prefs.shellMaterial}
       data-player-ink={designInk(prefs)}
       data-line-align={prefs.lyricAlign}
       className={
@@ -1521,6 +1612,11 @@ export function PlayerApp({ replay }) {
         (fullscreen ? " theatre" : "")
       }
     >
+      <ShellArt />
+      <UpdateMessage
+        state={updates}
+        quiet={!!(lyrics || fullscreen || auth || policy || drawer)}
+      />
       <aside className="sidebar" inert={onStage}>
         <div className="side-top" data-tauri-drag-region="">
           <Brand />

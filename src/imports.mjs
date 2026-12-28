@@ -1,5 +1,5 @@
 import { clean, unique } from "./core.mjs";
-// 仅在导入时补齐大歌单，保留平台顺序，缺失的条目由导入结果单独报告。
+// 打开或导入大歌单时按平台顺序补齐缺失的曲目信息。
 export async function completePlaylist(result, fetchDetails, valid) {
   const ids = [
     ...new Set(

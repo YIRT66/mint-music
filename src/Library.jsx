@@ -1,3 +1,4 @@
+import { RadioBackdrop } from "./RadioBackdrop";
 import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -27,6 +28,7 @@ import {
 import { Art, Icon, Dialog, useUI } from "./ui";
 import { formatTime } from "./lyrics.mjs";
 import { sourceOf, originals } from "./core.mjs";
+import { credits, asArtist, sameAlbum } from "./catalogData.mjs";
 
 export function TrackList({
   rows,
@@ -65,6 +67,7 @@ export function TrackList({
   return (
     <div className="songs">
       {rows.slice(0, limit).map((track, i) => {
+        const people = credits(track);
         const active = track.id === player.current.id,
           liked = db.liked.includes(track.id);
         return (
@@ -90,13 +93,26 @@ export function TrackList({
               </div>
               <strong>{track.title}</strong>
             </button>
-            <button
-              className="artist"
-              disabled={!track.artist}
-              onClick={() => onArtist(track)}
-            >
-              {track.artist || t("未知歌手", "Unknown artist")}
-            </button>
+            {people.length > 1 ? (
+              <span className="artist" title={track.artist}>
+                {people.map((person, index) => (
+                  <span key={person.name + index}>
+                    {index > 0 && " & "}
+                    <button onClick={() => onArtist(asArtist(track, person))}>
+                      {person.name}
+                    </button>
+                  </span>
+                ))}
+              </span>
+            ) : (
+              <button
+                className="artist"
+                disabled={!track.artist}
+                onClick={() => onArtist(track)}
+              >
+                {track.artist || t("未知歌手", "Unknown artist")}
+              </button>
+            )}
             <button
               className="album-name"
               disabled={!track.album}
@@ -108,8 +124,8 @@ export function TrackList({
                   albumId: track.albumId,
                   track,
                   cover: track.cover,
-                  music: rows.filter(
-                    (x) => x.album === track.album && x.artist === track.artist,
+                  music: rows.filter((x) =>
+                    sameAlbum(x, { ...track, name: track.album }),
                   ),
                 })
               }
@@ -487,12 +503,7 @@ export function Home({
   return (
     <>
       <section className="hero">
-        <img
-          className="hero-art"
-          src="/art/roam.webp"
-          alt=""
-          draggable="false"
-        />
+          <RadioBackdrop />
         <div className="hero-copy">
           <h1>{t("私人漫游", "Personal radio")}</h1>
           <div>

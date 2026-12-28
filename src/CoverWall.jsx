@@ -1,5 +1,8 @@
+import { createWallCache } from "./wallCache.mjs";
+import { matches } from "./shortcuts.mjs";
 import {
   memo,
+  startTransition,
   useEffect,
   useMemo,
   useRef,
@@ -27,7 +30,7 @@ import {
   Minus,
   Plus,
 } from "lucide-react";
-import { useUI, Art, Icon } from "./ui";
+import { useUI, Art, Icon, artwork } from "./ui";
 import { unique } from "./core.mjs";
 import { formatTime } from "./lyrics.mjs";
 import { pinyin } from "pinyin-pro";
@@ -79,7 +82,7 @@ const Poster = memo(
         onClick={(e) => open(track, e.currentTarget)}
         onDoubleClick={(e) => start(track, "single", e.currentTarget)}
       >
-        <Art track={track} />
+        <Art track={track} decoding="async" />
         <span className="mw-number">
           {String(num + 1).padStart(2, "0")}
           {active && <AudioLines size={15} />}
@@ -119,7 +122,11 @@ function useWallCamera(wall, store, unit, enabled, reduced, fold) {
       if (foldButton) foldButton.style.transform = "";
       return;
     }
-    let frame = 0,
+    let dragFrame = 0,
+      dragX = 0,
+      dragY = 0,
+      padTimer,
+      frame = 0,
       last = 0,
       drag = null,
       suppress = false,
@@ -141,16 +148,23 @@ function useWallCamera(wall, store, unit, enabled, reduced, fold) {
       world.style.transform = "translate3d(" + dx + "px," + y * unit + "px,0)";
       if (spine) spine.style.transform = "translate3d(" + dx + "px,0,0)";
       const away = Math.abs(dx) > width / 2 - 80;
-      root.toggleAttribute("data-away", away && !fold);
+      if (root.hasAttribute("data-away") !== (away && !fold))
+        root.toggleAttribute("data-away", away && !fold);
       if (foldButton)
         foldButton.style.transform =
           fold || away ? "" : "translate3d(" + dx + "px,0,0)";
       if (
-        Math.abs(x - limits.current.x) > 1.35 ||
-        Math.abs(y - limits.current.y) > 1.35
+        Math.abs(x - limits.current.x) > 2.1 ||
+        Math.abs(y - limits.current.y) > 2.1
       ) {
-        limits.current = { x, y };
-        setArea(limits.current);
+        const next = {
+          x,
+          y,
+          leadX: Math.sign(x - limits.current.x),
+          leadY: Math.sign(y - limits.current.y),
+        };
+        limits.current = next;
+        startTransition(() => setArea(next));
       }
     };
     const move = (x, y) => {
@@ -160,7 +174,20 @@ function useWallCamera(wall, store, unit, enabled, reduced, fold) {
       };
       paint();
     };
+    const flushDrag = () => {
+      cancelAnimationFrame(dragFrame);
+      dragFrame = 0;
+      if (dragX || dragY) move(dragX, dragY);
+      dragX = dragY = 0;
+    };
+    const queueMove = (dx, dy) => {
+      dragX += dx;
+      dragY += dy;
+      if (!dragFrame) dragFrame = requestAnimationFrame(flushDrag);
+    };
     const cancel = () => {
+      clearTimeout(padTimer);
+      flushDrag();
       cancelAnimationFrame(frame);
       frame = 0;
       pendingX = pendingY = 0;
@@ -222,10 +249,11 @@ function useWallCamera(wall, store, unit, enabled, reduced, fold) {
       drag.x = e.clientX;
       drag.y = e.clientY;
       drag.t = e.timeStamp;
-      move(dx, dy);
+      queueMove(dx, dy);
     };
     const up = (e) => {
       if (!drag || drag.id !== e.pointerId) return;
+      flushDrag();
       const { vx, vy, t } = drag;
       drag = null;
       node.classList.remove("dragging", "moving");
@@ -260,8 +288,11 @@ function useWallCamera(wall, store, unit, enabled, reduced, fold) {
       pad ||=
         !e.deltaMode && (Math.max(Math.abs(x), Math.abs(y)) < 48 || !!(x && y));
       if (pad) {
-        cancel();
-        move(x, y);
+        if (frame) cancel();
+        node.classList.add("moving");
+        clearTimeout(padTimer);
+        padTimer = setTimeout(() => node.classList.remove("moving"), 95);
+        queueMove(x, y);
       } else glide(x, y, 78);
     };
     const center = () => {
@@ -300,6 +331,7 @@ function useWallCamera(wall, store, unit, enabled, reduced, fold) {
     previous.current = unit;
     return () => {
       observer.disconnect();
+      dragX = dragY = 0;
       cancel();
       node.classList.remove("dragging");
       root.removeAttribute("data-away");
@@ -311,7 +343,7 @@ function useWallCamera(wall, store, unit, enabled, reduced, fold) {
   return area;
 }
 
-function Mosaic({
+const Mosaic = memo(function Mosaic({
   rows,
   current,
   open,
@@ -352,26 +384,49 @@ function Mosaic({
     reduced,
     fold,
   );
-  const tiles = useMemo(() => {
-    if (compact || finite) return [];
+  const cache = useRef(null);
+  useEffect(() => {
+    cache.current = createWallCache();
+    return () => cache.current.clear();
+  }, []);
+  const { tiles, nearby } = useMemo(() => {
+    if (compact || finite) return { tiles: [], nearby: [] };
     const out = [[], []],
-      margin = 2.35;
+      near = new Map(),
+      margin = 3.45;
     const l = -area.x - box.width / (2 * unit) - margin,
       r = -area.x + box.width / (2 * unit) + margin;
     const top = 1.5 - area.y - (box.height * 0.47) / unit - margin,
       bottom = 1.5 - area.y + (box.height * 0.53) / unit + margin;
     const columns = Math.max(2, Math.ceil(Math.sqrt(rows.length / 9)));
+    const aheadX = (area.leadX || 0) * 3,
+      aheadY = (area.leadY || 0) * 3;
     // 以完整拼贴块的边界为零点。左、右两组各自让出半个导航宽度，不复制跨缝海报。
-    for (let v = Math.floor(top / 6); v <= Math.floor(bottom / 6); v++)
-      for (let u = Math.floor(l / 6); u <= Math.floor(r / 6); u++) {
+    for (
+      let v = Math.floor((top - 5) / 6);
+      v <= Math.floor((bottom + 5) / 6);
+      v++
+    )
+      for (let u = Math.floor((l - 5) / 6); u <= Math.floor((r + 5) / 6); u++) {
         const side = Number(u >= 0);
         const mirror = mod(u, 2) === 1;
         template.forEach(([x, y, w, h], j) => {
           const px = u * 6 + (mirror ? 6 - x - w : x);
           const py = v * 6 + y;
-          if (px + w < l || px > r || py + h < top || py > bottom) return;
+
           const block = u + 1 + v * columns;
           const i = mod(block * (rows.length <= 9 ? 5 : 9) + j, rows.length);
+          const dist =
+            Math.abs(px + w / 2 + area.x + aheadX) +
+            Math.abs(py + h / 2 - 1.5 + area.y + aheadY);
+          if (dist < (near.get(i) ?? Infinity)) near.set(i, dist);
+          if (
+            px + w < l - Math.max(0, aheadX) * 0.45 ||
+            px > r - Math.min(0, aheadX) * 0.45 ||
+            py + h < top - Math.max(0, aheadY) * 0.45 ||
+            py > bottom - Math.min(0, aheadY) * 0.45
+          )
+            return;
           out[side].push({
             id: u + "_" + v + "_" + j,
             i,
@@ -387,8 +442,23 @@ function Mosaic({
           });
         });
       }
-    return out;
+    return {
+      tiles: out,
+      nearby: [...near]
+        .sort((a, b) => a[1] - b[1])
+        .slice(0, 80)
+        .map(([i]) => i),
+    };
   }, [area, box, unit, rows.length, finite, compact]);
+  useEffect(() => {
+    const tracks = visible ? nearby.map((i) => rows[i]).filter(Boolean) : [];
+    cache.current.warm(
+      tracks.map((t) => [
+        artwork(t),
+        ["netease", "bilibili"].includes(t.provider),
+      ]),
+    );
+  }, [rows, nearby, visible]);
   const landed = useRef(false);
   useLayoutEffect(() => {
     if (!visible || reduced || finite || compact || landed.current) return;
@@ -528,10 +598,10 @@ function Mosaic({
       )}
     </div>
   );
-}
+});
 
 export function CoverWall({ player: p, collection, go, visible, blocked }) {
-  const { t, reduced } = useUI(),
+  const { t, reduced, prefs } = useUI(),
     { current } = p;
   const [section, choose] = useState("all"),
     [query, filter] = useState(""),
@@ -660,9 +730,15 @@ export function CoverWall({ player: p, collection, go, visible, blocked }) {
       return;
     }
     function key(e) {
-      if (blocked || e.defaultPrevented) return;
+      if (
+        blocked ||
+        e.defaultPrevented ||
+        e.isComposing ||
+        document.documentElement.hasAttribute("data-binding")
+      )
+        return;
       const typing = e.target.closest("input,textarea");
-      if (e.key === "Escape" && (focus || searching)) {
+      if (matches(e, prefs, "back") && (focus || searching)) {
         e.preventDefault();
         e.stopPropagation();
         if (focus) dismiss();
@@ -670,13 +746,32 @@ export function CoverWall({ player: p, collection, go, visible, blocked }) {
         else search(false);
         return;
       }
-      if (typing || e.altKey || e.metaKey || e.ctrlKey) return;
-      if (e.key === "/" && !focus) {
+      if (typing) return;
+      if (matches(e, prefs, "filter") && !focus) {
         e.preventDefault();
         search(true);
         return;
       }
-      if (!rows.length) return;
+      if (
+        !rows.length ||
+        e.altKey ||
+        e.metaKey ||
+        e.ctrlKey ||
+        [
+          "prev",
+          "next",
+          "toggle",
+          "faster",
+          "slower",
+          "normal",
+          "full",
+          "wall",
+          "pv",
+          "back",
+          "search",
+        ].some((id) => matches(e, prefs, id))
+      )
+        return;
       if (e.key.startsWith("Arrow")) {
         e.preventDefault();
         e.stopPropagation();

@@ -5,6 +5,32 @@ export const formatTime = (n) =>
     .toString()
     .padStart(2, "0")}`;
 export function parseLrc(input = "") {
+  if (typeof input !== "string") {
+    const original = parseLrc(input?.original || "");
+    const translated = parseLrc(input?.translation || "");
+    if (!original.length) return translated;
+    // 译文只附着到最近的原词，不创建新的播放时间点。精确匹配优先。
+    const best = new Map();
+    for (const row of translated) {
+      const i = lyricIndexAt(original, row.time);
+      const match = [original[i], original[i + 1]]
+        .filter(Boolean)
+        .sort(
+          (a, b) => Math.abs(a.time - row.time) - Math.abs(b.time - row.time),
+        )[0];
+      const diff = Math.abs(match.time - row.time);
+      if (
+        diff > 0.35 ||
+        match.credit ||
+        match.text === row.text ||
+        diff >= (best.get(match) ?? Infinity)
+      )
+        continue;
+      best.set(match, diff);
+      match.translation = row.text;
+    }
+    return original;
+  }
   const code = input.match(/\[kuwo:([0-7]+)\]/)?.[1],
     key = code ? parseInt(code, 8) : null,
     startScale = key ? Math.floor(key / 10) * 2 : 0,
@@ -63,9 +89,7 @@ export function parseLrc(input = "") {
         !isCredit &&
         previous &&
         !previous.credit &&
-        (previous.words?.length || time === previous.time) &&
-        time >= previous.time &&
-        time - previous.time < 30
+        Math.abs(time - previous.time) < 0.001
       ) {
         previous.translation = previous.translation
           ? previous.translation + "\n" + text
@@ -82,7 +106,35 @@ export function parseLrc(input = "") {
       });
     }
   }
-  return rows.sort((a, b) => a.time - b.time);
+  const result = [];
+  for (const row of rows.sort((a, b) => a.time - b.time)) {
+    const prev = result.at(-1);
+    if (!prev || Math.round(prev.time * 1000) !== Math.round(row.time * 1000)) {
+      result.push(row);
+      continue;
+    }
+    if (prev.credit !== row.credit) {
+      if (prev.credit) result[result.length - 1] = row;
+      continue;
+    }
+    // 同一时间戳的双语 LRC 按原文件顺序合并，优先保留有逐字标记的原唱。
+    const [main, alt] = row.words && !prev.words ? [row, prev] : [prev, row];
+    if (main.text !== alt.text && !main.translation)
+      main.translation = alt.text;
+    result[result.length - 1] = main;
+  }
+  return result;
+}
+export function timedLyrics(lines, offsetMs) {
+  const delta = (Number(offsetMs) || 0) / 1000;
+  if (!delta) return lines;
+  return lines.map((row) => ({
+    ...row,
+    time: row.time - delta,
+    ...(row.words?.length
+      ? { words: row.words.map((w) => ({ ...w, start: w.start - delta })) }
+      : {}),
+  }));
 }
 const segmenter =
   typeof Intl.Segmenter === "function"

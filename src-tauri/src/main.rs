@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod bilibili;
+mod corners;
 mod desktop;
 mod local;
 mod media;
@@ -103,6 +104,17 @@ fn open_author(app: tauri::AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn open_project(app: tauri::AppHandle, project: String) -> Result<(), String> {
+    let url = match project.as_str() {
+        "mint" => "https://github.com/YIRT66/mint-music",
+        "releases" => "https://github.com/YIRT66/mint-music/releases/latest",
+        "folia" => "https://github.com/chthollyphile/folia-major/tree/v0.8.6",
+        _ => return Err("未知的开源项目".into()),
+    };
+    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+}
+
 // 自动化测试同时隔离 WebView 配置和原生账号、文件索引。
 fn data_directory(app: &tauri::AppHandle) -> tauri::Result<std::path::PathBuf> {
     if std::env::var("MINT_TEST").as_deref() == Ok("1") {
@@ -140,6 +152,9 @@ fn main() {
             }
         })
         .setup(|app| {
+            if let Some(window) = app.get_webview_window("main") {
+                corners::install(&window);
+            }
             app.manage(TrayMode::default());
             app.manage(output::AudioOutput::default());
             app.manage(streams::Streams::new()?);
@@ -154,6 +169,7 @@ fn main() {
             output::audio_packet,
             bilibili::bili,
             service::request,
+            service::latest_release,
             service::cancel_resolve,
             service::has_session,
             service::forget_session,
@@ -171,7 +187,8 @@ fn main() {
             desktop::mini_player,
             desktop::desktop_lyrics,
             tray_mode,
-            open_author
+            open_author,
+            open_project
         ])
         .run(tauri::generate_context!())
         .expect("无法启动薄荷音乐");

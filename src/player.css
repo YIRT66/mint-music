@@ -805,7 +805,13 @@
   overflow: auto;
   scrollbar-width: none;
   mask-image: linear-gradient(transparent, #000 17%, #000 83%, transparent);
-  padding: 32vh 0;
+  overflow-x: hidden;
+}
+.verse::before,
+.verse::after {
+  content: "";
+  display: block;
+  height: 50%;
 }
 .verse > button {
   width: 100%;
@@ -1537,7 +1543,6 @@ html[data-motion="full"] .verse > button {
     opacity 0.34s ease,
     color 0.32s ease,
     scale 0.42s cubic-bezier(0.2, 0.78, 0.22, 1);
-  transform-origin: left center;
 }
 html[data-motion="full"] .verse > button.active {
   scale: 1.018;

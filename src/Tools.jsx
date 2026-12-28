@@ -1,3 +1,5 @@
+import { ShortcutSettings } from "./ShortcutSettings";
+import { globalKeys, nextSpeed } from "./shortcuts.mjs";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -10,18 +12,42 @@ import { load, save } from "./core.mjs";
 export function useKeys(player, notify) {
   const { prefs, update } = useUI();
   const latest = useRef(player);
-  latest.current = player;
+  latest.current = { player, prefs, update, notify };
+  const [recording, setRecording] = useState(false);
   useEffect(() => {
-    if (!desktop || !prefs.globalKeys) return;
+    const recordingChanged = () =>
+      setRecording(document.documentElement.hasAttribute("data-binding"));
+    const watch = new MutationObserver(recordingChanged);
+    watch.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-binding"],
+    });
+    return () => watch.disconnect();
+  }, []);
+  const bindings = JSON.stringify(globalKeys(prefs));
+
+  useEffect(() => {
+    if (!desktop || !prefs.globalKeys || recording) return;
     let active = true;
     const off = listen("mint-shortcut", (e) => {
       if (active) {
-        const p = latest.current;
-        if (e.payload) p.skip(e.payload);
+        const { player: p, prefs, update, notify } = latest.current;
+        if (document.documentElement.hasAttribute("data-binding")) return;
+        if (e.payload >= 2) {
+          const speed = nextSpeed(
+            prefs.speed,
+            ["faster", "slower", "normal"][e.payload - 2],
+          );
+          update({ speed });
+          notify(speed + " ×");
+        } else if (e.payload) p.skip(e.payload);
         else p.toggle();
       }
     });
-    invoke("global_keys", { enabled: true }).catch((e) => {
+    invoke("global_keys", {
+      enabled: true,
+      bindings: JSON.parse(bindings),
+    }).catch((e) => {
       if (active) {
         notify(String(e));
         update({ globalKeys: false });
@@ -32,7 +58,7 @@ export function useKeys(player, notify) {
       off.then((fn) => fn());
       invoke("global_keys", { enabled: false }).catch(() => {});
     };
-  }, [prefs.globalKeys, notify, update]);
+  }, [prefs.globalKeys, bindings, recording, notify, update]);
 }
 export function CacheSettings({ notify }) {
   const { t } = useUI();
@@ -140,29 +166,7 @@ export function Tools({ tool, submit }) {
     <div className="settings tool-page">
       <h1>{tool === "ai" ? t("智能找歌", "Smart search") : labels[tool]}</h1>
       {tool === "hotkeys" ? (
-        <>
-          {[
-            [t("搜索", "Search"), "Ctrl + K"],
-            [t("播放或暂停", "Play / pause"), "Space"],
-            [t("切歌", "Change track"), "Ctrl + ← / →"],
-            [t("返回", "Back"), "Esc"],
-            [t("全屏播放", "Full screen"), "F11"],
-          ].map(([label, k]) => (
-            <div key={k} className="setting-line">
-              {label}
-              <kbd className="push">{k}</kbd>
-            </div>
-          ))}
-          {desktop && (
-            <>
-              <Toggle
-                label={t("全局快捷键", "Global shortcuts")}
-                field="globalKeys"
-              />
-              <p className="muted">Ctrl + Alt + ← / Space / →</p>
-            </>
-          )}
-        </>
+        <ShortcutSettings />
       ) : (
         <form className="auth" onSubmit={run}>
           {tool === "browser" ? (

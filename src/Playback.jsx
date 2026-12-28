@@ -318,11 +318,33 @@ export function Lyrics({
   useEffect(() => {
     const box = scroll.current,
       row = box?.children[active];
-    if (row && !manual)
+    if (!row || manual) return;
+    function center(behavior) {
       box.scrollTo({
         top: row.offsetTop - (box.clientHeight - row.offsetHeight) / 2,
-        behavior: reduced ? "instant" : "smooth",
+        behavior,
       });
+    }
+    center(reduced ? "instant" : "smooth");
+    // 缩放窗口、展开队列和歌词换行后，重新按可见区域定位。
+    let width = box.clientWidth,
+      height = box.clientHeight,
+      rowHeight = row.offsetHeight;
+    const observer = new ResizeObserver(() => {
+      if (
+        box.clientWidth === width &&
+        box.clientHeight === height &&
+        row.offsetHeight === rowHeight
+      )
+        return;
+      width = box.clientWidth;
+      height = box.clientHeight;
+      rowHeight = row.offsetHeight;
+      center("instant");
+    });
+    observer.observe(box);
+    observer.observe(row);
+    return () => observer.disconnect();
   }, [
     active,
     manual,
@@ -410,7 +432,7 @@ export function Lyrics({
                   key={i}
                   onClick={() => {
                     if (audio.src) {
-                      audio.currentTime = l.time;
+                      audio.currentTime = Math.max(0, l.time);
                       setManual(false);
                     }
                   }}

@@ -1,0 +1,107 @@
+.updates-panel {
+  padding: 18px 20px;
+  border-radius: 20px;
+  background: var(--panel);
+  margin: 16px 0 28px;
+}
+.update-row,
+.update-links,
+.version-actions,
+.update-hint {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.update-row > div {
+  flex: 1;
+  min-width: 165px;
+}
+.update-row strong {
+  font-size: 17px;
+}
+.update-row p,
+.update-links small,
+.release-body small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.update-row p {
+  margin: 4px 0 0;
+}
+.updates-panel .secondary {
+  background: var(--surface);
+}
+.updates-panel .toggle-line {
+  margin: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.update-links button {
+  font-size: 14px;
+  color: var(--brand);
+  gap: 5px;
+}
+.update-links button:hover {
+  text-decoration: underline;
+}
+.update-links small {
+  margin-left: auto;
+}
+.update-hint {
+  position: fixed;
+  right: 22px;
+  bottom: calc(var(--bar) + 18px);
+  background: var(--surface);
+  z-index: 16;
+  border: 1px solid var(--line);
+  padding: 10px 13px;
+  box-shadow: var(--shadow);
+  border-radius: 19px;
+  font-size: 14px;
+  gap: 9px;
+  animation: search-drop 0.24s ease;
+}
+.update-hint > button:last-child {
+  padding: 6px;
+  border-radius: 50%;
+}
+.update-hint > button:last-child:hover {
+  background: var(--soft);
+}
+dialog.version-dialog {
+  width: min(560px, 94vw);
+}
+.release-body {
+  overflow: auto;
+  max-height: 55dvh;
+  padding-right: 10px;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+.release-body > strong {
+  font-size: 20px;
+  margin-right: 12px;
+}
+.release-body h3 {
+  margin: 18px 0 6px;
+  font-size: 16px;
+}
+.release-body p {
+  font-size: 14px;
+  line-height: 1.7;
+  margin: 7px 0;
+  color: var(--ink);
+}
+.version-actions {
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+.version-actions button {
+  gap: 6px;
+}
+.version-actions .link {
+  margin: 0 auto 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}

@@ -309,10 +309,11 @@ pub async fn catalog(
     id: String,
     page: u32,
 ) -> Result<Value, String> {
+    let search = provider == "netease" && matches!(kind.as_str(), "findArtists" | "findAlbums");
     if window.label() != "main"
-        || id.is_empty()
-        || id.len() > 25
-        || !id.bytes().all(|v| v.is_ascii_digit())
+        || id.trim().is_empty()
+        || (search && id.chars().count() > 200)
+        || (!search && (id.len() > 25 || !id.bytes().all(|v| v.is_ascii_digit())))
     {
         return Err("资料编号无效".into());
     }
@@ -323,14 +324,31 @@ pub async fn catalog(
             "https://bd-api.kuwo.cn/api/service/artist/music/{id}?artistId={id}&pn={page}&rn=50"
         ),
         ("bodian", "albums") => {
-            format!("https://bd-api.kuwo.cn/api/service/artist/album/{id}?pn=1&rn=50")
+            format!("https://bd-api.kuwo.cn/api/service/artist/album/{id}?pn={page}&rn=50")
         }
         ("bodian", "album") => {
-            format!("https://bd-api.kuwo.cn/api/service/album/music/{id}?pn=1&rn=100")
+            format!("https://bd-api.kuwo.cn/api/service/album/music/{id}?pn={page}&rn=100")
         }
         ("netease", "artist") => format!("https://music.163.com/api/v1/artist/{id}"),
+        ("netease", "findArtists" | "findAlbums") => {
+            let mut url = reqwest::Url::parse("https://music.163.com/api/search/get")
+                .map_err(|_| "搜索地址无效")?;
+            url.query_pairs_mut()
+                .append_pair("s", id.trim())
+                .append_pair("type", if kind == "findArtists" { "100" } else { "10" })
+                .append_pair("limit", "30")
+                .append_pair("offset", &((page - 1) * 30).to_string());
+            url.to_string()
+        }
+        ("netease", "songs") => format!(
+            "https://music.163.com/api/v1/artist/songs?id={id}&order=hot&limit=50&offset={}",
+            (page - 1) * 50
+        ),
         ("netease", "albums") => {
-            format!("https://music.163.com/api/artist/albums/{id}?offset=0&limit=50")
+            format!(
+                "https://music.163.com/api/artist/albums/{id}?offset={}&limit=50",
+                (page - 1) * 50
+            )
         }
         ("netease", "album") => format!("https://music.163.com/api/album/{id}"),
         _ => return Err("当前音源未提供这项资料".into()),

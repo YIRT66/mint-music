@@ -18,7 +18,7 @@ const archive=resolve(base,"Folia-v0.8.6-renderer-source.tar.gz");
 if(!existsSync(join(upstream,"src"))){
   if(existsSync(archive)){
     const digest=createHash("sha256").update(readFileSync(archive)).digest("hex");
-    if(digest!=="38fad708f603b084a90fe1e5bd642a49e163b14da9b57aa95ea693ffa6b9fb56")throw Error("Folia 源码包校验失败，请重新下载 v2.3.6 随附的源码包");
+    if(digest!=="38fad708f603b084a90fe1e5bd642a49e163b14da9b57aa95ea693ffa6b9fb56")throw Error("Folia 源码包校验失败，请重新下载 v2.3.7 随附的源码包");
     run("tar",["-xzf",archive]);
   }else{
     const repo=join(work,"checkout");
@@ -31,7 +31,7 @@ if(!existsSync(join(upstream,"src"))){
   writeFileSync(join(work,"source-revision"),revision);
 }
 if(readFileSync(join(work,"source-revision"),"utf8")!==revision)throw Error("请使用与当前版本对应的源码");
-for(const name of ["build.mjs","driver.tsx","package.json","package-lock.json","NOTICE.txt"])cpSync(resolve(base,"integrations/folia-tools",name),join(tools,name));
+for(const name of ["build.mjs","fume-frame.mjs","driver.tsx","package.json","package-lock.json","NOTICE.txt"])cpSync(resolve(base,"integrations/folia-tools",name),join(tools,name));
 if(!process.env.npm_execpath)throw Error("请使用 npm run build:folia");
 run(process.execPath,[process.env.npm_execpath,"ci","--legacy-peer-deps","--ignore-scripts","--no-fund","--no-audit"],tools);
 const link=join(upstream,"node_modules");

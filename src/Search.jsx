@@ -1,3 +1,4 @@
+import { matches, keyFor, labelKey } from "./shortcuts.mjs";
 import { useState, useRef, useMemo, useEffect, useId } from "react";
 import {
   ArrowUpLeft,
@@ -11,7 +12,12 @@ import {
 } from "lucide-react";
 import { parseBili } from "./bili.mjs";
 import { api } from "./platform";
-import { ArtistGrid, ArtistMatch, groupByAlbum } from "./Catalog";
+import {
+  ArtistGrid,
+  ArtistMatch,
+  groupByAlbum,
+  searchCatalog,
+} from "./Catalog";
 import { Albums } from "./Library";
 import { searchPage } from "./cache";
 import { paths, clean, load, save, unique } from "./core.mjs";
@@ -53,8 +59,10 @@ export function SearchField({
   useEffect(() => {
     const keydown = (e) => {
       if (
-        (e.ctrlKey || e.metaKey) &&
-        e.key.toLowerCase() === "k" &&
+        matches(e, prefs, "search") &&
+        !e.repeat &&
+        !e.isComposing &&
+        !e.target.closest("input,textarea,[contenteditable]") &&
         !document.querySelector("dialog[open]")
       ) {
         e.preventDefault();
@@ -72,7 +80,7 @@ export function SearchField({
       document.removeEventListener("pointerdown", outside);
       document.removeEventListener("keydown", keydown);
     };
-  }, []);
+  }, [prefs.shortcuts]);
   useEffect(() => {
     let live = true;
     setIndex(-1);
@@ -264,7 +272,7 @@ export function SearchField({
             <X />
           </Icon>
         ) : (
-          <kbd>Ctrl K</kbd>
+          <kbd>{labelKey(keyFor(prefs, "search"))}</kbd>
         )}
       </form>
       {open && (
@@ -339,7 +347,7 @@ export function Results(props) {
   // 歌单和歌曲使用不同数据结构，切换时清空上一次请求和滚动观察器。
   return (
     <ResultPage
-      key={JSON.stringify([prefs.source, props.term, tab === "lists"])}
+      key={JSON.stringify([prefs.source, props.term, tab])}
       {...props}
       tab={tab}
       setTab={setTab}
@@ -384,18 +392,29 @@ function ResultPage({
     pending.current = true;
     setState((old) => ({ ...old, error: "", busy: true }));
     try {
-      const data = await searchPage(
-        source,
-        term,
-        page,
-        !songs,
-        controller.current.signal,
-      );
+      const direct =
+        source === "netease" &&
+        (tab === "albums" || tab === "artists") &&
+        (!page || state.direct);
+      const catalog = direct ? await searchCatalog(term, tab, page) : null;
       if (id !== version.current) return;
-      const batch = (songs ? data.music : data.items) || [];
+      if (page && direct && !catalog)
+        throw Error(t("暂时无法读取下一页", "Cannot load next page"));
+      const data =
+        catalog ||
+        (await searchPage(
+          source,
+          term,
+          page,
+          !songs,
+          controller.current.signal,
+        ));
+      if (id !== version.current) return;
+      const batch = (songs && !catalog ? data.music : data.items) || [];
       const known = new Set(state.rows.map((row) => row.id));
       setState((old) => ({
         rows: unique(page ? [...old.rows, ...batch] : batch),
+        direct: !!catalog,
         page,
         more:
           songs &&
@@ -434,7 +453,10 @@ function ResultPage({
     obs.observe(sentinel.current);
     return () => obs.disconnect();
   }, [state, source]);
-  const rows = !local && state.rows.length ? state.rows : localRows || [];
+  const rows =
+    !local && (state.direct || state.rows.length)
+      ? state.rows
+      : localRows || [];
   return (
     <>
       <h1 className="page-title">{term}</h1>
@@ -466,9 +488,12 @@ function ResultPage({
               {renderTracks(rows)}
             </>
           ) : tab === "artists" ? (
-            <ArtistGrid rows={rows} open={openArtist} />
+            <ArtistGrid rows={rows} term={term} open={openArtist} />
           ) : tab === "albums" ? (
-            <Albums items={groupByAlbum(rows)} open={openAlbum} />
+            <Albums
+              items={state.direct ? rows : groupByAlbum(rows)}
+              open={openAlbum}
+            />
           ) : (
             <Albums items={rows} open={openList} />
           )}

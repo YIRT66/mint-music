@@ -1,0 +1,222 @@
+.change-scenery {
+  position: absolute;
+  right: 22px;
+  top: 20px;
+  z-index: 1;
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  color: white;
+  background: #0c191e50;
+  border: 1px solid #fff4;
+  backdrop-filter: blur(16px);
+  opacity: 0;
+  transition:
+    opacity 0.22s,
+    background 0.22s;
+}
+.hero:hover .change-scenery,
+.change-scenery:focus-visible {
+  opacity: 1;
+}
+.change-scenery:hover {
+  background: #14252891;
+}
+@media (hover: none) {
+  .change-scenery {
+    opacity: 1;
+  }
+}
+dialog.home-design-dialog {
+  width: min(590px, 94vw);
+  color: var(--ink);
+}
+.home-design {
+  display: grid;
+  gap: 16px;
+  padding: 6px 0 14px;
+  min-width: 0;
+}
+.setting-page .home-design {
+  margin: 16px 0;
+  border-block: 1px solid var(--line);
+  padding: 18px 0 22px;
+}
+.home-design-dialog .home-design {
+  max-height: 68dvh;
+  overflow: auto;
+  padding-right: 5px;
+  scrollbar-width: thin;
+}
+.home-design strong {
+  font-size: 15px;
+  font-weight: 570;
+}
+.material-pick,
+.material-pick > div,
+.scene-head,
+.home-range {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.material-pick > div {
+  margin-left: auto;
+  padding: 4px;
+  background: var(--panel);
+  gap: 2px;
+  border-radius: 22px;
+}
+.material-pick button {
+  color: var(--muted);
+  padding: 7px 15px;
+  border-radius: 20px;
+  font-size: 14px;
+  transition: background 0.2s;
+}
+.material-pick button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 4px #0002;
+}
+.scene-head strong {
+  margin-right: auto;
+}
+.scene-head button {
+  gap: 6px;
+  background: var(--soft);
+  padding: 8px 11px;
+  border-radius: 22px;
+  font-size: 13px;
+}
+.home-range {
+  font-size: 14px;
+  gap: 14px;
+}
+.home-range input[type="range"] {
+  flex: 1;
+  min-width: 55px;
+}
+.home-range span {
+  width: 43px;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.scene-preview {
+  position: relative;
+  isolation: isolate;
+  border-radius: 17px;
+  aspect-ratio: 3.85;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  background: #123638;
+}
+.scene-preview img,
+.scene-preview:after {
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.scene-preview:after {
+  content: "";
+  background: linear-gradient(95deg, #001c2085, transparent 72%);
+}
+.scene-preview b {
+  font-size: clamp(19px, 2vw, 30px);
+  padding-left: 6%;
+  color: white;
+}
+.scene-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  gap: 9px;
+}
+.scene-choices button {
+  border-radius: 12px;
+  gap: 6px;
+  padding: 7px 6px;
+  background: var(--panel);
+  font-size: 13px;
+  transition: background 0.2s;
+  min-height: 45px;
+}
+.scene-choices img {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  object-fit: cover;
+}
+.scene-choices button:hover,
+.scene-head button:hover {
+  background: var(--line);
+}
+.scene-choices button[aria-pressed="true"] {
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1.5px var(--brand);
+  color: var(--brand);
+}
+.shell[data-material="acrylic"] {
+  isolation: isolate;
+  background: var(--bg);
+  --glass: color-mix(in srgb, transparent var(--shell-alpha), var(--bg));
+}
+.shell-art {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.shell-art img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(42px) saturate(1.3);
+  transform: scale(1.18);
+}
+.shell-art:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--glass);
+}
+.shell[data-material="acrylic"] > .sidebar {
+  background: color-mix(in srgb, var(--panel) 34%, transparent);
+  border-right: 1px solid #8882;
+}
+.shell[data-material="acrylic"] > .workspace {
+  background: color-mix(in srgb, var(--bg) 17%, transparent);
+}
+.shell[data-material="acrylic"]:not(:has(.immersive)) > .playerbar {
+  background: color-mix(in srgb, var(--surface) 42%, transparent);
+  border-top-color: #8883;
+}
+.shell[data-material="acrylic"]:has(.immersive) > .playerbar {
+  background: transparent;
+  border-color: transparent;
+}
+.shell[data-material="acrylic"] .sidebar .nav-item.active {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.shell[data-material="acrylic"] .workspace .search-box {
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+}
+@media (max-width: 740px) {
+  .material-pick,
+  .scene-head {
+    flex-wrap: wrap;
+  }
+  .material-pick button {
+    padding: 6px 10px;
+  }
+  .scene-choices {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

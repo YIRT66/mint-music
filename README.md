@@ -5,7 +5,7 @@
 <p align="center">为 Windows 设计的音乐播放器。浏览封面墙，听本地收藏，让歌词随音乐登上屏幕。</p>
 
 <p align="center">
-  <a href="https://github.com/YIRT66/mint-music/releases/tag/v2.3.6">下载 2.3.6</a> · <a href="https://music.tyxowo.top/">官网</a> ·
+  <a href="https://github.com/YIRT66/mint-music/releases/tag/v2.3.7">下载 2.3.7</a> · <a href="https://music.tyxowo.top/">官网</a> ·
   <a href="https://github.com/YIRT66/mint-music/releases">版本记录</a> ·
   <a href="docs/architecture.md">架构与数据流</a>
 </p>
@@ -13,12 +13,18 @@
 <p align="center">
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-18241f?style=flat-square">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-08755a?style=flat-square">
-  <img alt="2.3.6" src="https://img.shields.io/badge/Windows-2.3.6-18241f?style=flat-square">
+  <img alt="2.3.7" src="https://img.shields.io/badge/Windows-2.3.7-18241f?style=flat-square">
 </p>
 
 薄荷音乐把本地文件、平台收藏和私人漫游放进同一个播放队列。关掉主窗口后，可以从系统托盘切歌，让桌面歌词留在屏幕上。直播或录制时，可以单独捕获 `MintAudio.exe`，保留通话和系统提示音原有的输出设备。
 
 [官网唱机](https://music.tyxowo.top/#listen)的首曲是《Time to Love》。点击唱片可以播放或暂停，也可以切换到 Mint Sessions 的《初晴》《落日骑行》和《夜行列车》。
+
+## 2.3.7
+
+私人漫游新增七张风景背景，也可以选用本地照片。打开「设置 → 外观与动效」切换经典黑白和亚克力底板，或在漫游横幅右上角直接换图。纯歌词模式的高亮与译文共用一条中轴，封面墙会提前解码拖动方向上的图片。
+
+首次引导需要登录薄荷账号，第三方音乐平台可以稍后关联。进入「设置 → 关于」可以检查更新、查看[本版改进与修复](src/changes.md)，或关闭启动时自动检查。应用只提示新版本，下载与安装由用户决定。
 
 ## 歌词舞台
 
@@ -28,7 +34,7 @@
 | :---: | :---: | :---: |
 | ![霓虹街景中的歌词](docs/machi.jpg) | ![拼贴排版的歌词](docs/hanabi.jpg) | ![像素画与歌词](docs/tune.jpg) |
 
-**2.3.6 默认使用 [Folia v0.8.6](https://github.com/chthollyphile/folia-major/tree/v0.8.6) 的渲染器**。自动模式为有歌词的歌曲选择「商籁」，为纯音乐选择「绘光」。从舞台右上角展开设置，可在 20 种样式间切换，调整当前样式的参数，或从「背景」更换图像、颜色与动态效果。不同样式有各自的可调项目。
+**歌词舞台默认使用 [Folia v0.8.6](https://github.com/chthollyphile/folia-major/tree/v0.8.6) 的渲染器**。自动模式为有歌词的歌曲选择「商籁」，为纯音乐选择「绘光」。从舞台右上角展开设置，可在 20 种样式间切换，调整当前样式的参数，或从「背景」更换图像、颜色与动态效果。不同样式有各自的可调项目。
 
 在「设置 → 播放器 → PV 引擎」选择「薄荷」，即可使用薄荷的自动分镜、连续运镜和字体效果。原有播放器布局依然保留。详见[舞台实现与构建说明](docs/folia.md)。
 
@@ -36,6 +42,7 @@
 
 | 想做什么 | 在哪里操作 |
 | --- | --- |
+| 调整播放速度 | 按 `=` 加速、`-` 减速、`0` 恢复原速。可在快捷键设置中改绑 |
 | 离线听歌 | 打开「本地音乐」，选择文件，或直接试听内置的六首器乐小样 |
 | 带回喜欢的歌 | 进入「账号与音源」，连接平台，选择「导入喜欢」。重复导入会跳过已有收藏 |
 | 只听视频里的音乐 | 从哔哩哔哩页面切换到听歌模式，展开队列或全屏播放 |
@@ -48,7 +55,7 @@
 面向 **Windows 10 / 11 x64**，需要 WebView2 Runtime。前往 [发行页面](https://github.com/YIRT66/mint-music/releases/latest) 下载 Windows 安装程序，或将免安装 ZIP 完整解压到同一目录。当前发布的 Windows 文件未做 Authenticode 签名。可将下列命令输出与发行页提供的 SHA-256 比对。
 
 ```powershell
-Get-FileHash .\MintMusic-Setup-2.3.6-x64.exe -Algorithm SHA256
+Get-FileHash .\MintMusic-Setup-2.3.7-x64.exe -Algorithm SHA256
 ```
 
 ## 从源码构建
@@ -58,7 +65,7 @@ Get-FileHash .\MintMusic-Setup-2.3.6-x64.exe -Algorithm SHA256
 ```powershell
 git clone https://github.com/YIRT66/mint-music.git
 Set-Location mint-music
-git switch --detach v2.3.6
+git switch --detach v2.3.7
 npm ci
 npm run build:folia
 npm run desktop
@@ -80,6 +87,6 @@ npm run desktop
 
 ## 许可与致谢
 
-薄荷音乐原创部分保留 [MIT](LICENSE) 许可。感谢 [chthollyphile 和 Folia 贡献者](https://github.com/chthollyphile/folia-major) 提供歌词渲染器。Folia 和本项目的渲染器适配层采用 [GNU AGPL v3](integrations/folia-tools/LICENSE)，包含它们的 2.3.6 组合发行版按该许可提供。构建使用 [Tauri](https://tauri.app/)、[React](https://react.dev/)、[CPAL](https://github.com/RustAudio/cpal)、[GSAP](https://gsap.com/) 和 [Lucide](https://lucide.dev/)。第三方依赖和素材适用各自许可，详见 [素材与第三方声明](NOTICE.md)。
+薄荷音乐原创部分保留 [MIT](LICENSE) 许可。感谢 [chthollyphile 和 Folia 贡献者](https://github.com/chthollyphile/folia-major) 提供歌词渲染器。Folia 和本项目的渲染器适配层采用 [GNU AGPL v3](integrations/folia-tools/LICENSE)，包含它们的 2.3.7 组合发行版按该许可提供。构建使用 [Tauri](https://tauri.app/)、[React](https://react.dev/)、[CPAL](https://github.com/RustAudio/cpal)、[GSAP](https://gsap.com/) 和 [Lucide](https://lucide.dev/)。第三方依赖和素材适用各自许可，详见 [素材与第三方声明](NOTICE.md)。
 
 薄荷音乐是一款独立播放器，与所支持的平台无隶属关系。

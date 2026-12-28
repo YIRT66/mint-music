@@ -16,6 +16,56 @@ pub struct Service {
     resolves: Mutex<HashMap<String, AbortHandle>>,
 }
 
+// 只读公开发行信息，不携带薄荷账号凭据，不下载或执行更新文件。
+#[tauri::command]
+pub async fn latest_release(
+    service: State<'_, Service>,
+    window: tauri::WebviewWindow,
+) -> Result<Value, String> {
+    if window.label() != "main" {
+        return Err("仅限主窗口".into());
+    }
+    let request = |url: &str| {
+        service.http.get(url)
+            .header("User-Agent", concat!("MintMusic/", env!("CARGO_PKG_VERSION")))
+            .timeout(Duration::from_secs(7))
+    };
+    if let Ok(response) = request("https://api.github.com/repos/YIRT66/mint-music/releases/latest")
+        .header("Accept", "application/vnd.github+json")
+        .send().await
+    {
+        if response.status().is_success() {
+            if let Ok(release) = response.json::<Value>().await {
+                if release["tag_name"].is_string() && release["draft"] == false && release["prerelease"] == false {
+                    return Ok(json!({
+                        "tag_name":release["tag_name"], "published_at":release["published_at"],
+                        "body":release["body"], "draft":false, "prerelease":false
+                    }));
+                }
+            }
+        }
+    }
+    // 共享网络下 GitHub 匿名 API 可能已限流。只解析同仓库的正式发布标签，
+    // 不跟随外部重定向，也不把主分支上尚未发布的版本推送给用户。
+    let response = request("https://github.com/YIRT66/mint-music/releases/latest")
+        .send().await.map_err(|_|"无法连接 GitHub")?;
+    if !response.status().is_redirection() { return Err("无法确认正式发行版".into()); }
+    let tag = response.headers().get(reqwest::header::LOCATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.strip_prefix("https://github.com/YIRT66/mint-music/releases/tag/v"))
+        .filter(|v| v.split('.').count()==3 && v.split('.').all(|n| !n.is_empty() && n.len()<=8 && n.bytes().all(|b| b.is_ascii_digit())))
+        .ok_or("无效的发布标签")?;
+    let mut notes = String::new();
+    let url = format!("https://raw.githubusercontent.com/YIRT66/mint-music/v{tag}/src/changes.md");
+    if let Ok(resp) = request(&url).send().await {
+        if resp.status().is_success() {
+            notes = resp.text().await.unwrap_or_default();
+        }
+    }
+    Ok(json!({"tag_name":format!("v{tag}"),"body":notes,"draft":false,"prerelease":false}))
+}
+
+
 // Windows DPAPI 使用当前用户的系统密钥。WebView 只接收用户信息。
 fn protect(input: &[u8], encrypt: bool) -> Result<Vec<u8>, String> {
     let data = CRYPT_INTEGER_BLOB {

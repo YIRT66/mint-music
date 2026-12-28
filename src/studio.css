@@ -489,7 +489,7 @@ html.mini-window #root {
     transform 0.48s cubic-bezier(0.16, 0.76, 0.25, 1);
 }
 .immersive .verse > button:not(.active) {
-  transform: scale(0.94);
+  scale: 0.94;
   opacity: 0.54;
 }
 .shell:has(.drawer) .immersive .verse > button {
@@ -576,10 +576,19 @@ html.mini-window #root {
   white-space: nowrap;
 }
 .style-focus .verse > button {
+  grid-template-columns: minmax(0, 1fr);
+  padding-inline: 2%;
   justify-content: center;
   text-align: center;
   transform-origin: center;
   font-size: calc(clamp(24px, 2.45vw, 43px) * var(--lyric-scale));
+}
+.style-focus .verse > button > :is(span, small) {
+  min-width: 0;
+  text-wrap: balance;
+}
+.style-focus .verse [data-syllable] {
+  white-space-collapse: collapse;
 }
 .theatre .lyric-body {
   max-width: 1560px;

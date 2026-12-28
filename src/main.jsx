@@ -14,6 +14,8 @@ import "./studio.css";
 import "./experience.css";
 import "./bili.css";
 import "./stage.css";
+import "./guide.css";
+import "./guideExtras.css";
 import { MiniPlayer } from "./MiniPlayer";
 import { normalizeDesign, designDefaults } from "./PlayerDesign";
 

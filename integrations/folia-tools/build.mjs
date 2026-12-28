@@ -1,3 +1,4 @@
+import {patchFume} from './fume-frame.mjs'
 // SPDX-License-Identifier: AGPL-3.0-only
 import { build } from 'vite'
 import { resolve, dirname } from 'node:path'
@@ -16,6 +17,7 @@ await build({root,worker:{format:'es'},configFile:false,base:'/folia-local/',pub
  plugins:[icuFoliaDataPlugin(),{
  name:'folia-shadow-portals',enforce:'pre',
  transform(code,id){
+  if(id.includes("/visualizer/fume/"))return patchFume(code.replaceAll("\r\n","\n"),id)
   // 弹层在独立样式树显示，避开主窗口的按钮与滚动样式。
   if(id.endsWith('/shared/CustomSelect.tsx')||id.endsWith('/kit/Tooltip.tsx'))
    return code.replace(/^(\s*)document\.body,$/gm,"$1document.querySelector('mint-folia-portal')?.shadowRoot?.firstElementChild ?? document.body,")
@@ -68,3 +70,9 @@ for(const dir of readdirSync(modules)){
 writeFileSync(resolve(licenseDir,'dependencies.txt'),notices.join('\n\n'))
 console.log('Folia renderer OK')
 
+
+
+// 单独生成首次配置所需的浮名背景，避免启动时加载所有歌词样式。
+await build({root,configFile:false,publicDir:false,logLevel:'error',
+ build:{target:'es2022',outDir:dest,emptyOutDir:false,reportCompressedSize:false,
+ lib:{entry:resolve(source,'src/components/visualizer/fume/FumeBackground.ts'),formats:['es'],fileName:()=> 'intro.mjs'}}})

@@ -1071,3 +1071,19 @@
     display: none;
   }
 }
+
+/* 拖动期间不让滑过指针的海报触发悬浮动画。 */
+.mw-mosaic.moving .mw-plane .mw-poster {
+  pointer-events: none;
+  transition: none;
+}
+.mw-plane .mw-poster {
+  contain: layout paint style;
+}
+.mw-mosaic.moving .mw-poster > .art {
+  transition: none;
+  transform: none;
+}
+.mw-mosaic.moving ~ .mw-fold {
+  backdrop-filter: none;
+}

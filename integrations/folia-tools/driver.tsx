@@ -136,7 +136,8 @@ export function mount(host,fail){
      audioPower={audioPower} audioBands={audioBands} theme={theme} background={background} isDaylight={props.tone==='light'}
      songTitle={props.title} songArtist={props.artist} songAlbum={props.album} coverUrl={props.cover||null} seed={props.seed}
      animateStyleSwitch={!props.reduced} staticMode={props.reduced} lyricsFontScale={props.scale} paused={paused}
-     isPlayerChromeHidden={true} hideTranslationSubtitle={!props.translation} subtitleOverlayLayout="translation|only"
+     isPlayerChromeHidden={true} hideTranslationSubtitle={false}
+     subtitleOverlayLayout={props.translation ? "current+translation|only" : "current|only"}
      onLyricLineSeek={props.seek}/>)
   }
   return {

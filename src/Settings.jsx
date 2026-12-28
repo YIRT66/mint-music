@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { HomeDesign } from "./RadioBackdrop";
+import { UpdatesPanel } from "./Updates";
 import { defaults } from "./core.mjs";
 import {
   AudioLines,
@@ -27,7 +29,8 @@ import {
 import { EngineSetting } from "./FoliaStage";
 import { Picker } from "./Picker";
 import { LyricsSettings } from "./DesktopLyrics";
-import { Release, ReleaseNotes } from "./Onboarding";
+import { About } from "./About";
+import { Release } from "./Onboarding";
 import { desktop } from "./platform";
 import { AudioOptions } from "./Features";
 import { Tools, CacheSettings } from "./Tools";
@@ -40,6 +43,7 @@ export const layouts = [
   ["stage", "舞台模式", "Stage", Orbit],
 ];
 export function Settings({
+  updates,
   account,
   changeSource,
   player,
@@ -107,7 +111,11 @@ export function Settings({
       </div>
       <div key={tab} className="settings setting-page">
         {!["keys", "lyrics", "cache", "account"].includes(tab) && (
-          <h2>{t(title[2], title[3])}</h2>
+          <h2>
+            {tab === "about"
+              ? t("关于我们", "About us")
+              : t(title[2], title[3])}
+          </h2>
         )}
         {tab === "audio" ? (
           <>
@@ -264,6 +272,7 @@ export function Settings({
         ) : tab === "appearance" ? (
           <>
             <Appearance settings />
+            <HomeDesign />
             {line(
               t("动效模式", "Motion"),
               prefs.reduce ? "reduced" : prefs.motion,
@@ -356,8 +365,9 @@ export function Settings({
           <Language />
         ) : (
           <>
-            <div className="about">
-              <ReleaseNotes />
+            <UpdatesPanel state={updates} />
+            <div className="settings-about">
+              <About />
               <Release zoom={zoom} />
             </div>
             <button className="secondary" onClick={replay}>

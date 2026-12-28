@@ -256,7 +256,7 @@ export function MusicSite({
             {t("我的音乐", "My music")}
           </button>
         )}
-        {saved?.items?.length > 0 && (
+          {onLists && saved?.items?.length > 0 && (
           <button
             className="secondary"
             onClick={() =>

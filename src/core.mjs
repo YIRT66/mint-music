@@ -16,6 +16,12 @@ export const sourceOf = (t) =>
     : Object.keys(sources).find((k) => sources[k] === t?.source)) ||
   "local";
 export const defaults = {
+  autoUpdates: true,
+  shellMaterial: "classic",
+  shellAlpha: 32,
+  homeScene: "auto",
+  homeRevision: 0,
+  homeY: 50,
   language: "zh",
   theme: "light",
   accent: "ink",
@@ -28,6 +34,7 @@ export const defaults = {
   compact: false,
   desktopLyrics: false,
   globalKeys: false,
+  shortcuts: {},
   closeToTray: true,
   miniMode: "tray",
   miniInk: "adaptive",

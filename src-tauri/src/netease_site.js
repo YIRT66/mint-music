@@ -24,7 +24,8 @@
     return data;
   };
   const list = (value) => (Array.isArray(value) ? value : []);
-  const pic = (s) => String(s || "").replace(/^http:/, "https:");
+  const pic = (s) =>
+    typeof s === "string" ? s.replace(/^(?:http:)?\/\//, "https://") : "";
   const songs = (rows) =>
     list(rows)
       .slice(0, 1000)
@@ -46,7 +47,16 @@
           album: album.name || "",
           albumId: album.id,
           artistId: artists[0]?.id,
-          cover: pic(album.picUrl || album.blurPicUrl || input.picUrl),
+          artists: artists
+            .filter((a) => a?.name)
+            .map((a) => ({
+              id: a.id,
+              name: a.name,
+              pic: pic(a.img1v1Url || a.picUrl),
+            })),
+          cover: pic(
+            album.picUrl || album.blurPicUrl || song.picUrl || input.picUrl,
+          ),
           duration: Number(song.dt || song.duration || 0) / 1000,
           vip: song.fee === 1,
         };
@@ -191,9 +201,8 @@
     if (action === "lyrics") {
       const data = await call("song/lyric", { id, lv: -1, tv: -1 });
       return {
-        lyrics: [data.lrc?.lyric, data.tlyric?.lyric]
-          .filter(Boolean)
-          .join("\n"),
+        lyrics: data.lrc?.lyric || "",
+        translation: data.tlyric?.lyric || "",
       };
     }
     const data = await call("search/get", {
@@ -207,7 +216,27 @@
     const music = songs(data.result?.songs);
     if (action === "suggest")
       return { items: [...new Set(music.map((t) => t.title))].slice(0, 8) };
-    return { music, hasMore: music.length === 30 };
+    const missing = music.filter((t) => !t.cover).map((t) => t.rid);
+    if (missing.length) {
+      // 搜索的精简专辑对象常常只带 picId。批量取一次详情，不改变搜索排名。
+      const extra = await call("song/detail", {
+        ids: JSON.stringify(missing),
+      }).catch(() => null);
+      const byId = new Map(songs(extra?.songs).map((t) => [t.id, t]));
+      for (const t of music) {
+        const detail = byId.get(t.id);
+        if (detail?.cover) t.cover = detail.cover;
+      }
+    }
+    const total = Number(data.result?.songCount);
+    return {
+      music,
+      hasMore:
+        music.length > 0 &&
+        (Number.isFinite(total)
+          ? (page + 1) * 30 < total
+          : (data.result?.hasMore ?? music.length === 30)),
+    };
   };
   service()
     .then((result) => {

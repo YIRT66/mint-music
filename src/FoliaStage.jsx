@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useUI, artwork } from "./ui";
+import { useUI, artwork, Toggle } from "./ui";
 import { lyricIndexAt } from "./lyrics.mjs";
 import { readStageBands } from "./audioOutput";
 import { foliaLines, foliaModes } from "./foliaBridge.mjs";
@@ -44,7 +44,8 @@ export function FoliaStage({ player, rows, mode, failed }) {
       background: prefs.foliaBackground,
       tone: prefs.foliaTone,
       seek: (time) => {
-        if (Number.isFinite(time) && audio.duration) audio.currentTime = time;
+        if (Number.isFinite(time) && audio.duration)
+          audio.currentTime = Math.max(0, time);
       },
     }),
     [
@@ -127,6 +128,10 @@ export function FoliaStage({ player, rows, mode, failed }) {
         // 内部纹理可以限制在 720p，显示尺寸始终跟随窗口。
         const paper = new CSSStyleSheet();
         paper.replaceSync(`
+        /* WebView2 在 Shadow DOM 中不会注册 Tailwind 的 @property 默认值。 */
+        [class~="-translate-x-1/2"]{translate:-50% var(--tw-translate-y,0)}
+        [class~="-translate-y-1/2"]{translate:var(--tw-translate-x,0) -50%}
+        [class~="-translate-x-1/2"][class~="-translate-y-1/2"]{translate:-50% -50%}
         [data-paper-shader]{position:relative;isolation:isolate}
         [data-paper-shader]>canvas{
           position:absolute;inset:0;width:100%;height:100%;display:block;
@@ -357,6 +362,24 @@ export function FoliaSettings({ active }) {
                 </button>
               ))}
             </div>
+            <Toggle
+              field="translation"
+              label={t("原词下方显示译文", "Translation below lyrics")}
+            />
+            <label className="setting-line volume-line">
+              {t("歌词提前量", "Timing offset")}
+              <input
+                type="range"
+                min="-3000"
+                max="3000"
+                step="100"
+                value={prefs.lyricsOffset}
+                onChange={(e) =>
+                  update({ lyricsOffset: Number(e.target.value) })
+                }
+              />
+              <span>{prefs.lyricsOffset} ms</span>
+            </label>
             <h3>{t("配色", "Palette")}</h3>
             <div className="folia-row">
               {tones.map(([id, zh, en, c]) => (

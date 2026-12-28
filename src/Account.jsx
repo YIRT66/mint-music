@@ -136,7 +136,10 @@ export function Policy({ accept, close, scope = "general", inline = false }) {
     </Container>
   );
 }
-export function Login({ onClose, onSuccess }) {
+function InlineLogin({ children, className }) {
+  return <div className={className}>{children}</div>;
+}
+export function Login({ onClose, onSuccess, inline = false }) {
   const { t } = useUI();
   const [showPassword, reveal] = useState(false),
     [attempt, retry] = useState(0);
@@ -218,8 +221,9 @@ export function Login({ onClose, onSuccess }) {
       setBusy(false);
     }
   }
+  const Frame = inline ? InlineLogin : Dialog;
   return (
-    <Dialog
+    <Frame
       className={"auth-sheet" + (read ? " reading" : "")}
       title={
         create
@@ -398,7 +402,7 @@ export function Login({ onClose, onSuccess }) {
           }}
         />
       )}
-    </Dialog>
+    </Frame>
   );
 }
 
@@ -620,37 +624,39 @@ export function Platforms({
   };
   return (
     <>
-      <div className="identity-row">
-        {user.avatar ? (
-          <img className="identity-avatar" src={user.avatar} alt="" />
-        ) : (
-          <span className="identity-avatar">
-            <UserRound />
-          </span>
-        )}
-        <div>
-          <h2>{user.displayName || user.username}</h2>
-          <p>
-            {user.username && "@" + user.username}
-            {user.bio && " · " + user.bio}
-          </p>
+      {logout && (
+        <div className="identity-row">
+          {user.avatar ? (
+            <img className="identity-avatar" src={user.avatar} alt="" />
+          ) : (
+            <span className="identity-avatar">
+              <UserRound />
+            </span>
+          )}
+          <div>
+            <h2>{user.displayName || user.username}</h2>
+            <p>
+              {user.username && "@" + user.username}
+              {user.bio && " · " + user.bio}
+            </p>
+          </div>
+          <button
+            className="session-exit"
+            disabled={!!busy}
+            onClick={async () => {
+              setBusy("logout");
+              try {
+                await logout();
+              } finally {
+                setBusy("");
+              }
+            }}
+          >
+            <LogOut size={16} />
+            {t("退出登录", "Sign out")}
+          </button>
         </div>
-        <button
-          className="session-exit"
-          disabled={!!busy}
-          onClick={async () => {
-            setBusy("logout");
-            try {
-              await logout();
-            } finally {
-              setBusy("");
-            }
-          }}
-        >
-          <LogOut size={16} />
-          {t("退出登录", "Sign out")}
-        </button>
-      </div>
+      )}
       <header className="platform-heading">
         <h2>{t("音乐平台", "Music services")}</h2>
         <span>
@@ -719,29 +725,35 @@ export function Platforms({
                         t("使用", "Use")
                       )}
                     </button>
-                    <button
-                      className="import-liked"
-                      disabled={!!busy}
-                      onClick={() => onImport(id)}
-                    >
-                      {t("导入喜欢", "Import likes")}
-                    </button>
-                    <button disabled={!!busy} onClick={() => onOpen(id)}>
-                      {t("平台歌单", "Playlists")}
-                      <ChevronRight size={15} />
-                    </button>
-                    <button
-                      className="disconnect"
-                      disabled={!!busy}
-                      aria-label={t("断开", "Disconnect ") + sourceLabel(id)}
-                      title={t("断开", "Disconnect")}
-                      onClick={() => {
-                        clear();
-                        setConfirm(confirm === id ? "" : id);
-                      }}
-                    >
-                      <Unlink size={16} />
-                    </button>
+                    {onImport && (
+                      <button
+                        className="import-liked"
+                        disabled={!!busy}
+                        onClick={() => onImport(id)}
+                      >
+                        {t("导入喜欢", "Import likes")}
+                      </button>
+                    )}
+                    {onOpen && (
+                      <button disabled={!!busy} onClick={() => onOpen(id)}>
+                        {t("平台歌单", "Playlists")}
+                        <ChevronRight size={15} />
+                      </button>
+                    )}
+                    {logout && (
+                      <button
+                        className="disconnect"
+                        disabled={!!busy}
+                        aria-label={t("断开", "Disconnect ") + sourceLabel(id)}
+                        title={t("断开", "Disconnect")}
+                        onClick={() => {
+                          clear();
+                          setConfirm(confirm === id ? "" : id);
+                        }}
+                      >
+                        <Unlink size={16} />
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <button

@@ -1,0 +1,523 @@
+.setup.guide {
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--bg);
+  --g-ink: var(--ink);
+}
+.guide.step-0,
+.guide.step-5 {
+  --g-ink: #132a28;
+  color: var(--g-ink);
+  background: #fff;
+  --button: #142b28;
+  --on-button: white;
+}
+.guide-scene,
+.guide-scene > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.guide-scene {
+  overflow: hidden;
+  z-index: -1;
+  transition: opacity 0.65s;
+}
+.guide-landscape {
+  background: url("/stage-art/mist.jpg") center 57% / cover no-repeat;
+  animation: guide-camera 27s ease-in-out infinite alternate;
+  filter: saturate(0.75);
+  opacity: 0.92;
+}
+.guide-scene canvas {
+  opacity: 0.85;
+  mix-blend-mode: multiply;
+}
+.guide-print {
+  background:
+    linear-gradient(180deg, #fff9, transparent 30%, transparent 68%, #d3eeed30),
+    radial-gradient(
+      ellipse 64% 61% at 50% 38%,
+      #ffffffed 0%,
+      #ffffffa1 51%,
+      #e4fff820 100%
+    );
+  transition: opacity 0.75s;
+}
+.guide-scene:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  z-index: 1;
+  animation: sky-unfold 2.6s cubic-bezier(0.45, 0, 0.25, 1) both;
+}
+.guide:not(.step-0, .step-5) .guide-scene:before {
+  animation: none;
+  opacity: 0;
+}
+.guide:not(.step-0, .step-5) .guide-scene {
+  mask-composite: intersect;
+  mask-image:
+    linear-gradient(90deg, transparent 12%, #0002 39%, #000b 90%),
+    linear-gradient(0deg, transparent 0%, #000 26%, #000 75%, #0002 100%);
+}
+.guide:not(.step-0, .step-5) .guide-print {
+  opacity: 0.36;
+}
+[data-theme="dark"] .guide:not(.step-0, .step-5) .guide-scene {
+  opacity: 0.52;
+}
+.guide .intro {
+  transform: translateY(-2.6vh);
+  color: var(--g-ink);
+}
+.guide .hello {
+  font-size: clamp(76px, 9.5vw, 148px);
+  font-weight: 570;
+  letter-spacing: -0.065em;
+}
+.guide .hello span:nth-child(2) {
+  color: #1f987e;
+  margin-right: -0.34em;
+}
+.guide .welcome h1 {
+  font-size: clamp(46px, 5.6vw, 90px);
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -0.019em;
+}
+.guide .welcome h1 em {
+  font-style: normal;
+  color: #096a58;
+}
+.guide .welcome p {
+  font-size: clamp(16px, 1.5vw, 21px);
+  color: #364d49;
+  margin: 18px auto 37px;
+}
+.guide .intro-actions {
+  gap: 10px;
+}
+.guide .intro-actions button,
+.guide .step-actions button {
+  height: 48px;
+  min-width: 129px;
+  font-size: 16px;
+  font-weight: 600;
+  gap: 10px;
+  transition:
+    opacity 0.2s,
+    box-shadow 0.25s,
+    transform 0.25s;
+}
+.guide .intro-actions .plain {
+  background: #ffffffba;
+  color: #1a332f;
+  border: 1px solid #ffffffcf;
+  backdrop-filter: blur(14px);
+}
+.guide .primary:hover {
+  box-shadow: 0 9px 25px #12403128;
+  transform: translateY(-2px);
+}
+.guide .plain:active,
+.guide .primary:active {
+  transform: scale(0.97);
+}
+.guide .setup-top {
+  height: 72px;
+  padding-left: clamp(22px, 3vw, 48px);
+}
+.guide-skip {
+  margin-left: auto;
+  margin-right: 16px;
+  border-radius: 24px;
+  padding: 8px 18px;
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  font-size: 14px;
+}
+.guide-skip + .window-buttons {
+  margin-left: 15px;
+}
+.guide .wizard {
+  width: min(1040px, 84vw);
+  margin: 46px auto 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: min(79dvh, 720px);
+}
+.guide .step-body {
+  min-height: 0;
+  grid-template-columns: minmax(320px, 0.94fr) minmax(318px, 1.06fr);
+  gap: clamp(44px, 9vw, 135px);
+  flex: 1;
+  align-items: center;
+}
+.guide .step-content {
+  min-width: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 6px 8px;
+}
+.guide .step-content h1 {
+  font-size: clamp(36px, 3.6vw, 58px);
+  letter-spacing: -0.018em;
+  line-height: 1.23;
+  margin: 22px 0 30px;
+  outline: none;
+}
+.guide-steps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.guide-steps button {
+  width: 19px;
+  height: 20px;
+  padding: 0;
+  transition: width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  opacity: 1;
+}
+.guide-steps button:after {
+  content: "";
+  display: block;
+  border-radius: 9px;
+  width: 100%;
+  height: 4px;
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.guide-steps button.done:after {
+  background: var(--brand);
+}
+.guide-steps button[aria-current="step"] {
+  width: 54px;
+}
+.guide .choices button,
+.guide .segments,
+.guide .color-line,
+.guide .setting-line,
+.guide .toggle-line {
+  font-size: 16px;
+}
+.guide .choices button {
+  border-radius: 17px;
+  padding: 15px 22px;
+  min-height: 66px;
+  background: var(--surface);
+}
+.guide .choices button[aria-pressed="true"] {
+  background: var(--tint);
+}
+.guide .setting-line,
+.guide .toggle-line,
+.guide .color-line {
+  min-height: 52px;
+  gap: 12px;
+}
+.guide .setting-line .picker {
+  margin-left: auto;
+}
+.guide .setting-line > .source-select {
+  margin-left: 0;
+  width: 100%;
+  justify-content: space-between;
+  border-radius: 14px;
+  min-height: 46px;
+}
+.guide .step-actions {
+  margin: 18px 0 0;
+  padding: 0 8px;
+}
+.guide .step-actions .plain {
+  min-width: auto;
+  padding: 0 6px;
+  background: transparent;
+  color: var(--muted);
+}
+.guide .demo-wrap {
+  position: relative;
+  padding: 0;
+  background: none;
+  align-content: center;
+  height: 100%;
+}
+.guide .demo {
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--surface) 78%, transparent);
+  box-shadow:
+    0 30px 70px -24px #0e2b3640,
+    0 3px 12px #192c3310;
+  backdrop-filter: blur(30px);
+  border-radius: 34px;
+  width: clamp(275px, 40vh, 357px);
+  padding: clamp(14px, 3.2vh, 29px) clamp(20px, 2.6vw, 36px);
+  text-align: center;
+  animation: guide-demo 0.72s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.guide .demo-title {
+  font-size: 14px;
+  color: var(--muted);
+  gap: 7px;
+}
+.guide-sleeve {
+  width: min(100%, 28vh);
+  aspect-ratio: 1;
+  position: relative;
+  margin: clamp(12px, 2.6vh, 22px) 0;
+  animation: guide-art 0.5s ease-out both;
+}
+.guide-sleeve > .art,
+.guide-disc,
+.guide-stage {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 18px;
+  box-shadow: 0 12px 26px -6px #17252644;
+  transition:
+    transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+    filter 0.5s,
+    opacity 0.5s,
+    border-radius 0.4s;
+}
+.guide-disc {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle, #ffffff08 0 1px, transparent 2px 3px),
+    conic-gradient(
+      #121314,
+      #3c3d40,
+      #111213,
+      #262729,
+      #111213,
+      #36383a,
+      #131415
+    );
+  transform: scale(0.94);
+  opacity: 0;
+}
+.guide-disc img {
+  width: 34%;
+  border-radius: 50%;
+  animation: guide-vinyl 12s linear infinite;
+  animation-play-state: paused;
+}
+.guide .demo-wrap[data-playing="true"] .guide-disc img {
+  animation-play-state: running;
+}
+.guide .demo-wrap[data-layout="vinyl"] .guide-disc {
+  transform: translateX(19%) scale(0.85);
+  opacity: 1;
+}
+.guide .demo-wrap[data-layout="vinyl"] .guide-jacket {
+  transform: translateX(-19%) scale(0.85);
+  border-radius: 6px;
+}
+.guide .demo-wrap[data-layout="focus"] .guide-jacket {
+  transform: scale(0.76);
+  border-radius: 50%;
+}
+.guide .demo-wrap[data-layout="stage"] .guide-jacket {
+  filter: brightness(0.67);
+}
+.guide-stage {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  color: white;
+  font-size: clamp(26px, 3vw, 40px);
+  font-family: serif;
+  letter-spacing: 0.08em;
+  animation: guide-art 0.65s both;
+}
+.guide-stage i {
+  letter-spacing: 0.12em;
+  font-size: 12px;
+}
+.guide .demo strong {
+  font-size: 21px;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+}
+.guide .demo small {
+  font-size: 14px;
+  color: var(--muted);
+}
+.guide .demo-progress {
+  margin: 14px 0;
+  width: 96%;
+}
+.guide .demo .controls {
+  gap: 26px;
+}
+.guide .demo .play {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+}
+.guide .release .screen {
+  border-radius: 16px;
+  box-shadow: 0 22px 60px -16px #0c28264a;
+  transition: transform 0.4s;
+}
+.guide .release .screen:hover {
+  transform: scale(1.025);
+}
+.guide-summary {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 24px;
+}
+.guide-summary button {
+  font-size: 14px;
+  padding: 7px 13px;
+  background: var(--panel);
+  border-radius: 11px;
+}
+.guide .finishing h1 {
+  font-size: clamp(33px, 3.55vw, 58px);
+}
+.guide .finishing p {
+  color: #364d49;
+}
+.guide .progress-ring .spinner {
+  background: conic-gradient(from 40deg, transparent 2%, #107662 84%);
+}
+@keyframes guide-camera {
+  from {
+    transform: scale(1.04) translate(-1%, -1%);
+  }
+  to {
+    transform: scale(1.16) translate(3%, 2%);
+  }
+}
+@keyframes sky-unfold {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes guide-demo {
+  from {
+    opacity: 0;
+    transform: translateY(25px) scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes guide-vinyl {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes guide-art {
+  from {
+    opacity: 0.1;
+    transform: translateY(10px) scale(0.93);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-height: 710px) {
+  .guide .wizard {
+    height: calc(100dvh - 90px);
+    margin: 52px auto 0;
+  }
+  .guide .step-content h1 {
+    font-size: 34px;
+    margin: 9px 0 15px;
+  }
+  .guide .setting-line,
+  .guide .toggle-line,
+  .guide .color-line {
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .guide .step-actions {
+    margin-top: 8px;
+  }
+  .guide .demo {
+    padding: 16px 24px;
+  }
+  .guide .guide-sleeve {
+    width: 24vh;
+    margin: 10px 0;
+  }
+  .guide .demo-progress {
+    margin: 8px 0;
+  }
+  .guide .step-actions button {
+    height: 42px;
+  }
+}
+@media (max-width: 900px) {
+  .guide .wizard {
+    width: 91vw;
+  }
+  .guide .step-body {
+    gap: 24px;
+    grid-template-columns: minmax(292px, 1fr) minmax(272px, 1fr);
+  }
+  .guide .demo {
+    width: 260px;
+  }
+}
+@media (max-width: 680px) {
+  .guide.setup {
+    overflow: auto;
+  }
+  .guide .wizard {
+    height: auto;
+    margin: 80px auto 32px;
+  }
+  .guide .step-body {
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+  }
+  .guide .step-content,
+  .guide .demo-wrap {
+    width: 100%;
+  }
+  .guide .step-actions {
+    margin-top: 24px;
+  }
+  .guide .intro {
+    padding: 0 24px;
+  }
+  .guide .welcome h1 {
+    font-size: 38px;
+  }
+  .guide .welcome h1 em {
+    display: block;
+  }
+  .guide .intro-actions button {
+    min-width: 108px;
+  }
+}
+[data-motion="reduced"] .guide-scene:before {
+  opacity: 0;
+}
+
+
+.guide.step-5 .guide-scene:before {animation:none;opacity:0}
+.guide.step-5 .guide-scene{animation:guide-finish-bg 2.9s ease-in-out both}
+@keyframes guide-finish-bg{0%{opacity:.45}55%{opacity:.86}100%{opacity:.2}}
+.guide .guide-steps button:focus-visible,.guide .guide-skip:focus-visible{outline:2px solid var(--brand)}

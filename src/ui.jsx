@@ -14,7 +14,9 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { Picker } from "./Picker";
-import { win } from "./platform";
+import { desktop, win } from "./platform";
+import { invoke } from "@tauri-apps/api/core";
+import { imageUrl } from "./catalogData.mjs";
 import { sources } from "./core.mjs";
 export const Context = createContext(null);
 export const useUI = () => useContext(Context);
@@ -75,36 +77,128 @@ function fallbackArt(track) {
   );
   return "/art/album-" + (n % 6) + ".webp";
 }
-export function artwork(track) {
-  return (
-    [
-      track?.customCover,
-      track?.cover,
-      track?.pic,
-      track?.image,
-      ...(track?.music?.slice(0, 6) || []).map((t) => t.cover),
-    ]
-      .find(
-        (src) =>
-          typeof src === "string" && src && !/local-cover|mint\.png/.test(src),
-      )
-      ?.replace(/^http:/, "https:") || fallbackArt(track)
-  );
+function covers(track) {
+  const options = [
+    track?.customCover,
+    track?.cover,
+    track?.picUrl,
+    track?.albumPic,
+    track?.album?.picUrl,
+    track?.al?.picUrl,
+    track?.blurPicUrl,
+    track?.coverImgUrl,
+    track?.pic,
+    track?.image,
+  ];
+  for (const row of track?.music || []) {
+    if (row?.cover) options.push(row.cover);
+    if (options.length >= 15) break;
+  }
+  return [...new Set(options.map((s) => imageUrl(s)).filter(Boolean))];
 }
-export function Art({ track, className = "" }) {
+export function artwork(track) {
+  return covers(track)[0] || fallbackArt(track);
+}
+// 旧曲库里可能只有专辑编号。只为进入视口且缺图的专辑补取，合并并发请求。
+const albumImages = new Map(),
+  waiting = [];
+let loading = 0;
+function repairCover(id) {
+  if (albumImages.has(id)) return albumImages.get(id);
+  const task = new Promise((resolve) => {
+    const start = () => {
+      loading++;
+      invoke("catalog", { provider: "netease", kind: "album", id, page: 1 })
+        .then((d) =>
+          imageUrl(
+            d?.album?.picUrl,
+            d?.album?.blurPicUrl,
+            d?.songs?.[0]?.al?.picUrl,
+          ),
+        )
+        .catch(() => "")
+        .then((url) => {
+          if (!url) albumImages.delete(id);
+          resolve(url);
+        })
+        .finally(() => {
+          loading--;
+          waiting.shift()?.();
+        });
+    };
+    if (loading < 3) start();
+    else waiting.push(start);
+  });
+  if (albumImages.size >= 256)
+    albumImages.delete(albumImages.keys().next().value);
+  albumImages.set(id, task);
+  return task;
+}
+export function Art({ track, className = "", decoding }) {
+  const choices = covers(track),
+    fallback = fallbackArt(track);
+  const ref = useRef(null);
+  const albumId =
+    desktop &&
+    track?.provider === "netease" &&
+    !track?.catalogArtist &&
+    /^\d+$/.test(String(track.albumId || ""))
+      ? String(track.albumId)
+      : "";
+  const src = choices[0] || fallback;
+  useEffect(() => {
+    const img = ref.current;
+    if (!albumId || !img) return;
+    let live = true,
+      started = false;
+    function repair() {
+      if (started) return;
+      started = true;
+      repairCover(albumId).then((url) => {
+        if (live && url && img.isConnected && url !== img.src) img.src = url;
+      });
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          observer.disconnect();
+          repair();
+        }
+      },
+      { rootMargin: "120px" },
+    );
+    const observe = () => observer.observe(img);
+    if (src === fallback || img.src.endsWith(fallback)) observe();
+    img.addEventListener("mint-missing-cover", observe);
+    return () => {
+      live = false;
+      observer.disconnect();
+      img.removeEventListener("mint-missing-cover", observe);
+    };
+  }, [albumId, src, fallback]);
   return (
     <img
-      key={track?.cover}
+      ref={ref}
+      key={src + albumId}
+      decoding={decoding}
       className={"art " + className}
       referrerPolicy={
-        track?.provider === "bilibili" ? "no-referrer" : undefined
+        ["netease", "bilibili"].includes(track?.provider)
+          ? "no-referrer"
+          : undefined
       }
-      src={artwork(track)}
+      src={src}
       alt=""
       draggable="false"
       onError={(e) => {
-        const fallback = fallbackArt(track);
-        if (!e.target.src.endsWith(fallback)) e.target.src = fallback;
+        const img = e.currentTarget;
+        const next = Number(img.dataset.next || 1);
+        img.dataset.next = String(next + 1);
+        if (choices[next]) img.src = choices[next];
+        else if (!img.src.endsWith(fallback)) {
+          img.src = fallback;
+          if (albumId) img.dispatchEvent(new Event("mint-missing-cover"));
+        }
       }}
     />
   );

@@ -1,6 +1,6 @@
 # Folia 歌词舞台
 
-薄荷音乐 2.3.6 集成了 [Folia v0.8.6](https://github.com/chthollyphile/folia-major/tree/770fe5c925249bd1ae43b91cf067cfd819c777ed) 的歌词可视化模块。歌曲仍由薄荷音乐播放，切换画面时不需要重新打开音源。Folia 的独立播放器、账号服务与音源插件不包含在这个模块中。
+薄荷音乐 2.3.7 集成了 [Folia v0.8.6](https://github.com/chthollyphile/folia-major/tree/770fe5c925249bd1ae43b91cf067cfd819c777ed) 的歌词可视化模块。歌曲仍由薄荷音乐播放，切换画面时不需要重新打开音源。Folia 的独立播放器、账号服务与音源插件不包含在这个模块中。
 
 ## 找到想要的画面
 
@@ -16,7 +16,7 @@
 
 ## 构建同一版本
 
-1. 从 [v2.3.6 发行页](https://github.com/YIRT66/mint-music/releases/tag/v2.3.6) 下载本仓库源码以及 `Folia-v0.8.6-renderer-source.tar.gz`。将后者保留为压缩包，放在根目录的 `package.json` 旁。压缩包包含固定版本的渲染源码，以及雾笺依赖的 AnimCJK 笔顺数据与许可。若省略压缩包，脚本会用 Git 获取上游标签并核对提交，还需从 GitHub 下载笔顺数据。
+1. 从 [v2.3.7 发行页](https://github.com/YIRT66/mint-music/releases/tag/v2.3.7) 下载本仓库源码以及 `Folia-v0.8.6-renderer-source.tar.gz`。将后者保留为压缩包，放在根目录的 `package.json` 旁。压缩包包含固定版本的渲染源码，以及雾笺依赖的 AnimCJK 笔顺数据与许可。若省略压缩包，脚本会用 Git 获取上游标签并核对提交，还需从 GitHub 下载笔顺数据。
 2. 在源码根目录运行 `npm ci` 和 `npm run build:folia`。需要 Git、tar 和 npm 依赖源。脚本会验证随附压缩包的 SHA-256，将上游文件和依赖隔离在 `output/renderer/`，生成 `public/folia-local/`。仓库不保存生成的脚本和依赖目录。
 3. 运行 `npm run desktop` 启动桌面版，或用 `npm run package` 生成 Windows 安装包。重新生成渲染器后请重启开发服务。跳过渲染器构建时，前端仅启用薄荷引擎。
 
@@ -31,3 +31,7 @@
 ## 在线分镜的数据范围
 
 使用 Folia 时，舞台不会调用薄荷的云端分镜接口。切到薄荷引擎并选择云端自动分镜后，客户端会发送各段的情绪分布、速度、重复度、位置和间隔等数值。自行配置模型并手动生成分镜时，请求会把歌名、风格提示和抽取的歌词发送到所选接口。
+
+## 2.3.7 适配
+
+浮名模式按当前歌词的实际边界取景，暂停跳转时刷新画面。渲染器在独立 Shadow DOM 中补齐居中样式。原文和翻译共用播放时间轴，开场引导复用浮名的背景绘制模块。

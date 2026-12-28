@@ -8,7 +8,7 @@ use std::{
 use tauri::{AppHandle, Emitter, State};
 use windows_sys::Win32::UI::{
     Input::KeyboardAndMouse::{
-        RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT,
+        RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT,
     },
     WindowsAndMessaging::{PeekMessageW, MSG, PM_REMOVE, WM_HOTKEY},
 };
@@ -21,9 +21,21 @@ pub fn global_keys(
     window: tauri::WebviewWindow,
     state: State<Shortcuts>,
     enabled: bool,
+    bindings: Option<Vec<[u32; 2]>>,
 ) -> Result<(), String> {
     if window.label() != "main" {
         return Err("请在主窗口设置".into());
+    }
+    let bindings = bindings.unwrap_or_else(|| vec![[3, 0x25], [3, 0x20], [3, 0x27]]);
+    if bindings.len() > 6
+        || bindings.iter().any(|&[m, v]| {
+            v != 0
+                && (m & (MOD_ALT | MOD_CONTROL) == 0
+                    || m & !(MOD_ALT | MOD_CONTROL | MOD_SHIFT) != 0
+                    || !(8..=254).contains(&v))
+        })
+    {
+        return Err("不支持的全局快捷键".into());
     }
     let mut control = state.0.lock().unwrap();
     if let Some((cancel, thread)) = control.take() {
@@ -36,21 +48,20 @@ pub fn global_keys(
     let (cancel, rx) = mpsc::channel();
     let (ready, result) = mpsc::channel();
     let job = thread::spawn(move || unsafe {
-        let mut count = 0;
-        for (i, vk) in [0x25_u32, 0x20, 0x27].into_iter().enumerate() {
-            if RegisterHotKey(
-                null_mut(),
-                101 + i as i32,
-                MOD_CONTROL | MOD_ALT | MOD_NOREPEAT,
-                vk,
-            ) == 0
-            {
+        let mut registered = Vec::new();
+        let mut ready_all = true;
+        for (i, [modifiers, vk]) in bindings.into_iter().enumerate() {
+            if vk == 0 {
+                continue;
+            }
+            if RegisterHotKey(null_mut(), 101 + i as i32, modifiers | MOD_NOREPEAT, vk) == 0 {
+                ready_all = false;
                 break;
             }
-            count += 1;
+            registered.push(101 + i as i32);
         }
-        let _ = ready.send(count == 3);
-        if count == 3 {
+        let _ = ready.send(ready_all);
+        if ready_all {
             let mut msg: MSG = std::mem::zeroed();
             while rx.recv_timeout(Duration::from_millis(40)) == Err(mpsc::RecvTimeoutError::Timeout)
             {
@@ -59,8 +70,8 @@ pub fn global_keys(
                 }
             }
         }
-        for i in 0..count {
-            UnregisterHotKey(null_mut(), 101 + i);
+        for id in registered {
+            UnregisterHotKey(null_mut(), id);
         }
     });
     if result.recv().unwrap_or(false) {

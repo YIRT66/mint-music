@@ -1,3 +1,4 @@
+import { sessionMedia } from "./sessionMedia.mjs";
 import { usesLocalNetease } from "./netease";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import {
@@ -26,7 +27,13 @@ const key = (name) => prefix + session + ":" + owner + ":" + name;
 const fileKey = (t) => sourceOf(t) + ":" + t.id;
 const providerVersions = new Map();
 export const providerKey = (provider, resource = "") =>
-  "service:" + provider + ":" + resource;
+  "service:" +
+  provider +
+  ":" +
+  (resource && ["kugou", "kugou-concept"].includes(provider)
+    ? "catalog3:"
+    : "") +
+  resource;
 const stampFor = (name) =>
   name.startsWith("service:")
     ? epoch + "/" + (providerVersions.get(name.split(":")[1]) || 0)
@@ -193,14 +200,16 @@ export async function lyricText(track, force = false) {
   if (sourceOf(track) === "bilibili") return custom || "";
   if (custom || track.lyrics || sourceOf(track) === "local")
     return custom || track.lyrics || "";
-  const name = providerKey(sourceOf(track), "lrc:" + track.id);
+  const name = providerKey(sourceOf(track), "lrc2:" + track.id);
   const result = await cached(
     name,
     async () => {
-      const { lyrics } = await api("/v1/mobile/music/lyrics", {
+      const { lyrics, translation } = await api("/v1/mobile/music/lyrics", {
         track: trackRequest(track),
       });
-      return lyrics || "";
+      return translation && lyrics
+        ? { original: lyrics, translation }
+        : lyrics || translation || "";
     },
     7 * 86400000,
     force,
@@ -306,7 +315,7 @@ async function timedStream(track, force = false) {
 }
 export async function playable(track, force = false, signal) {
   signal?.throwIfAborted();
-  if (sourceOf(track) === "local") return track.url;
+  if (sourceOf(track) === "local") return sessionMedia(track.url);
   const stamp = epoch;
   if (
     desktop &&
