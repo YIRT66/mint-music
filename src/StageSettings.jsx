@@ -1,3 +1,4 @@
+import { SlidingGroup } from "./SlidingGroup";
 import { artworks, faces, layouts, loadFace } from "./pvCollection.mjs";
 import { useState, useEffect, useRef } from "react";
 import { Check, Sparkles, AudioLines } from "lucide-react";
@@ -213,7 +214,7 @@ function MintSettings({
                   : t("逐曲匹配", "Per song");
   return (
     <>
-      <div className="pv-tabs">
+      <SlidingGroup className="pv-tabs">
         {[
           ["view", "画面", "Scenes"],
           ["material", "素材", "Library"],
@@ -225,7 +226,7 @@ function MintSettings({
             {t(zh, en)}
           </button>
         ))}
-      </div>
+      </SlidingGroup>
       <div key={tab} className="pv-slot">
         {tab === "view" ? (
           <>
@@ -253,7 +254,7 @@ function MintSettings({
                 <AudioLines size={17} />
               )}
             </button>
-            <div className="pv-scene-groups">
+            <SlidingGroup className="pv-scene-groups">
               {groups.map(([zh, en], i) => (
                 <button
                   key={en}
@@ -263,7 +264,7 @@ function MintSettings({
                   {t(zh, en)}
                 </button>
               ))}
-            </div>
+            </SlidingGroup>
             <div
               className={"pv-grid " + (group === 0 ? "pv-typographic" : "")}
               key={group}
@@ -310,7 +311,7 @@ function MintSettings({
             </div>
             <div className="pv-gap-style">
               <h3>{t("纯音乐与间奏", "Instrumental & breaks")}</h3>
-              <div className="pv-camera-options">
+              <SlidingGroup className="pv-camera-options">
                 {[
                   ["auto", "自动", "Auto"],
                   ["photo", "实景", "Photo"],
@@ -325,7 +326,7 @@ function MintSettings({
                     {t(zh, en)}
                   </button>
                 ))}
-              </div>
+              </SlidingGroup>
             </div>
             <div className="ast-tones">
               <span>{t("背景色调", "Palette")}</span>
@@ -454,7 +455,7 @@ function Materials({ choose, selected }) {
         ))}
       </div>
       <h3>{t("歌词字体", "Typeface")}</h3>
-      <div className="pv-face-list">
+      <SlidingGroup className="pv-face-list">
         {[["auto", "跟随分镜", "Auto"], ...faces].map(
           ([id, zh, en, family]) => (
             <button
@@ -469,9 +470,9 @@ function Materials({ choose, selected }) {
             </button>
           ),
         )}
-      </div>
+      </SlidingGroup>
       <h3>{t("文字排版", "Layout")}</h3>
-      <div className="pv-layout-list">
+      <SlidingGroup className="pv-layout-list">
         {layouts.map(([id, zh, en]) => (
           <button
             key={id}
@@ -481,7 +482,7 @@ function Materials({ choose, selected }) {
             {t(zh, en)}
           </button>
         ))}
-      </div>
+      </SlidingGroup>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { SlidingGroup } from "./SlidingGroup";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useUI, artwork, Toggle } from "./ui";
 import { lyricIndexAt } from "./lyrics.mjs";
@@ -209,7 +210,7 @@ export function EngineTabs({ error, retry }) {
   if (!__FOLIA_AVAILABLE__) return null;
   return (
     <>
-      <div className="pv-tabs engine-tabs">
+      <SlidingGroup className="pv-tabs engine-tabs">
         {[
           ["folia", "Folia 原版", "Folia"],
           ["mint", "薄荷", "Mint"],
@@ -225,7 +226,7 @@ export function EngineTabs({ error, retry }) {
             {t(zh, en)}
           </button>
         ))}
-      </div>
+      </SlidingGroup>
       {error && (
         <button className="folia-retry" onClick={() => retry(false)}>
           {t("Folia 加载失败，当前使用薄荷。重试", "Folia unavailable. Retry")}{" "}
@@ -301,7 +302,7 @@ export function FoliaSettings({ active }) {
   const current = foliaModes.find(([id]) => active === id);
   return (
     <>
-      <div className="pv-tabs folia-tabs">
+      <SlidingGroup className="pv-tabs folia-tabs">
         {[
           ["list", "歌词样式", "Styles"],
           ["style", "样式参数", "Details"],
@@ -316,7 +317,7 @@ export function FoliaSettings({ active }) {
             {t(zh, en)}
           </button>
         ))}
-      </div>
+      </SlidingGroup>
       <div className="pv-slot folia-settings" key={tab}>
         {tab === "list" ? (
           <>
@@ -381,7 +382,7 @@ export function FoliaSettings({ active }) {
               <span>{prefs.lyricsOffset} ms</span>
             </label>
             <h3>{t("配色", "Palette")}</h3>
-            <div className="folia-row">
+            <SlidingGroup className="folia-row">
               {tones.map(([id, zh, en, c]) => (
                 <button
                   key={id}
@@ -392,7 +393,7 @@ export function FoliaSettings({ active }) {
                   {t(zh, en)}
                 </button>
               ))}
-            </div>
+            </SlidingGroup>
             <div className="folia-credit">
               Folia v0.8.6 · chthollyphile · AGPL-3.0
             </div>

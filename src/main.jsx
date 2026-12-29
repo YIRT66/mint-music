@@ -5,6 +5,9 @@ import { defaults, load, save, sources } from "./core.mjs";
 import { savedPrefs } from "./platform";
 import { Onboarding } from "./Onboarding";
 import { PlayerApp } from "./PlayerApp";
+import { Recovery } from "./Diagnostics.jsx";
+import { startDiagnostics } from "./diagnostics";
+
 import { DesktopLyrics } from "./DesktopLyrics";
 import "./style.css";
 import "./player.css";
@@ -16,6 +19,9 @@ import "./bili.css";
 import "./stage.css";
 import "./guide.css";
 import "./guideExtras.css";
+import "./polish.css";
+import "./settingsLayout.css";
+import "./platformDesign.css";
 import { MiniPlayer } from "./MiniPlayer";
 import { normalizeDesign, designDefaults } from "./PlayerDesign";
 
@@ -102,6 +108,18 @@ const mini = location.hash === "#mini-player";
 if (mini) document.documentElement.classList.add("mini-window");
 const overlay = location.hash === "#desktop-lyrics";
 if (overlay) document.documentElement.classList.add("lyrics-window");
+if (!mini && !overlay) {
+  const stop = startDiagnostics();
+  if (import.meta.hot) import.meta.hot.dispose(stop);
+}
 createRoot(document.getElementById("root")).render(
-  mini ? <MiniPlayer /> : overlay ? <DesktopLyrics /> : <Root />,
+  mini ? (
+    <MiniPlayer />
+  ) : overlay ? (
+    <DesktopLyrics />
+  ) : (
+    <Recovery>
+      <Root />
+    </Recovery>
+  ),
 );

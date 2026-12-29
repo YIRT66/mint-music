@@ -10,7 +10,7 @@ export const outputControl = (action, device) =>
   invoke("output_control", {
     action,
     device,
-    capture: load("preferences", {}).captureWindow !== false,
+    capture: load("preferences", {}).captureWindow === true,
   });
 const setting = () => load("preferences", {}).nativeDevice || "";
 const warn = (error) =>

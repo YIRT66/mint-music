@@ -1,3 +1,4 @@
+import { SlidingGroup } from "./SlidingGroup";
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -413,7 +414,7 @@ export function ArtistPage({
           )}
         </button>
       )}
-      <div className="tabs">
+      <SlidingGroup className="tabs">
         {[
           ["songs", t("歌曲", "Songs")],
           ["albums", t("专辑", "Albums")],
@@ -424,7 +425,7 @@ export function ArtistPage({
           </button>
         ))}
         {busy && <LoaderCircle className="loading" size={16} />}
-      </div>
+      </SlidingGroup>
       {data.incomplete && !busy && (
         <button className="link" onClick={() => retry((v) => v + 1)}>
           {t(

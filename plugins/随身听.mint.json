@@ -1,0 +1,6 @@
+{
+  "api":1,"id":"mint.now-playing","name":"随身听","version":"1.0.0",
+  "description":"在侧栏查看当前曲目和播放状态，并控制上一首、暂停与下一首。",
+  "permissions":["metadata","ui","playback"],
+  "code":"mint.on('change',s=>mint.call('render',{text:(s.playing?'播放中':'已暂停')+' · '+s.current.title+' · '+s.current.artist,buttons:['上一首',s.playing?'暂停':'播放','下一首']}));mint.on('action',i=>mint.call(['previous','toggle','next'][i]));"
+}

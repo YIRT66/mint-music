@@ -1,3 +1,4 @@
+import { SlidingGroup } from "./SlidingGroup";
 import { useEffect, useRef, useState, useMemo } from "react";
 import {
   Play,
@@ -369,7 +370,7 @@ export function Lyrics({
         <Icon label={t("收起", "Collapse")} onClick={close}>
           <ChevronDown />
         </Icon>
-        <div className="layout-switch">
+        <SlidingGroup className="layout-switch">
           {[
             ["cover", ImageIcon, t("封面模式", "Artwork")],
             ["vinyl", Disc3, t("黑胶模式", "Vinyl")],
@@ -398,7 +399,7 @@ export function Lyrics({
           >
             {fullscreen ? <Minimize /> : <Maximize />}
           </Icon>
-        </div>
+        </SlidingGroup>
         {!fullscreen && <WindowButtons />}
       </div>
       <div className="lyric-body">

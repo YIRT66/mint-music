@@ -1,3 +1,5 @@
+import { wallStats, resetWallCache } from "./wallCache.mjs";
+import { isVip } from "./entitlements.mjs";
 import { sessionMedia } from "./sessionMedia.mjs";
 import { usesLocalNetease } from "./netease";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
@@ -24,7 +26,7 @@ const ram = new Map(),
   downloads = new Map();
 const call = (action, id = "") => invoke("audio_cache", { action, id });
 const key = (name) => prefix + session + ":" + owner + ":" + name;
-const fileKey = (t) => sourceOf(t) + ":" + t.id;
+const fileKey = (t) => sourceOf(t) + ":" + t.id + ":" + (t.quality ?? "auto");
 const providerVersions = new Map();
 export const providerKey = (provider, resource = "") =>
   "service:" +
@@ -64,7 +66,16 @@ const putRam = (id, record) => {
   ram.set(id, record);
   if (ram.size > 160) ram.delete(ram.keys().next().value);
 };
-export function setPreload(flag, audio) {
+let lookahead = 3,
+  lastLimit;
+export function setPreload(flag, audio, mb = 1024, count = 3) {
+  lookahead = Math.min(5, Math.max(1, count));
+  if (desktop && lastLimit !== mb) {
+    lastLimit = mb;
+    call("limit", String(mb)).catch(() => {
+      lastLimit = undefined;
+    });
+  }
   enabled = flag;
   audioEnabled = audio;
 }
@@ -102,6 +113,8 @@ export function bindCache(user) {
   if (session) writeData(prefix + session + ":profile", user).catch(() => {});
 }
 export async function clearCache(logout = false) {
+  resetWallCache();
+  warmedCovers.clear();
   epoch++;
   ram.clear();
   cancelResolves();
@@ -122,6 +135,7 @@ export async function storageStats() {
   const rows = await cacheKeys(prefix).catch(() => []);
   return {
     count: rows.length,
+    ...wallStats(),
     size: desktop ? await call("size").catch(() => 0) : 0,
   };
 }
@@ -264,6 +278,7 @@ export function trackRequest(track) {
     mid,
     source,
     provider: sourceOf(track),
+    ...(track.quality ? { quality: track.quality } : {}),
     title,
     artist,
     album,
@@ -290,11 +305,14 @@ async function timedStream(track, force = false) {
   if (pool.has(id)) return pool.get(id).task;
   if (force) streams.delete(id);
   const controller = new AbortController();
-  const task = waitForRetry(75, controller.signal)
+  const task = waitForRetry(priority?.id === id ? 16 : 75, controller.signal)
     .then(() =>
       api(
         resolvePath,
-        { track: trackRequest(track) },
+        {
+          track: trackRequest(track),
+          ...(track.quality ? { quality: track.quality } : {}),
+        },
         "POST",
         controller.signal,
       ),
@@ -320,7 +338,8 @@ export async function playable(track, force = false, signal) {
   if (
     desktop &&
     audioEnabled &&
-    !track.vip &&
+    !isVip(track) &&
+    !track.quality &&
     !(sourceOf(track) === "netease" && usesLocalNetease())
   ) {
     const path = await call(force ? "remove" : "get", track.id).catch(
@@ -339,7 +358,8 @@ export function storeAudio(track) {
     !desktop ||
     !audioEnabled ||
     (sourceOf(track) === "netease" && usesLocalNetease()) ||
-    track.vip ||
+    isVip(track) ||
+    track.quality ||
     ["local", "bilibili"].includes(sourceOf(track))
   )
     return;
@@ -364,10 +384,10 @@ export function warmTrack(track, audio = true) {
     return;
   const stamp = epoch;
   lyricText(track).catch(() => {});
-  if (audio)
-    playable(track)
+  if (audio && audioEnabled && !isVip(track))
+    return playable(track)
       .then(() => {
-        if (epoch === stamp) storeAudio(track);
+        if (epoch === stamp && !priority) return storeAudio(track);
       })
       .catch(() => {});
 }
@@ -412,7 +432,7 @@ export function warmLists(db, statuses, source) {
   ];
   for (const url of urls
     .filter((url) => Date.now() - (warmedCovers.get(url) || 0) > 30 * 60 * 1000)
-    .slice(0, 80))
+    .slice(0, 40 + lookahead * 32))
     covers.push(
       () =>
         new Promise((resolve) => {
@@ -455,7 +475,7 @@ export function warmLists(db, statuses, source) {
         if (error.status === 429 || error.status === 401 || error.retryable)
           return;
       }
-      await new Promise((r) => setTimeout(r, fetchingList ? 600 : 100));
+      await new Promise((r) => setTimeout(r, fetchingList ? 600 : 65));
     }
   }
   const timer = setTimeout(() => {

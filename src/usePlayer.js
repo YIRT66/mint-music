@@ -1,3 +1,7 @@
+import { alternatives, preferred } from "./entitlements.mjs";
+import { report } from "./diagnostics";
+import { searchPage } from "./cache";
+import { sources } from "./core.mjs";
 import { useEffect, useRef, useState } from "react";
 import {
   playable,
@@ -34,6 +38,7 @@ async function startStream(audio, signal, timeout, t) {
 }
 
 export function usePlayer({
+  statuses = [],
   prefs,
   notify,
   t,
@@ -61,17 +66,56 @@ export function usePlayer({
     saved = useRef(null),
     back = useRef([]),
     restored = useRef("");
-  const queueRef = useRef(queue);
+  const queueRef = useRef(queue),
+    streamTrack = useRef(null);
   useEffect(() => {
     if (!playing || sourceOf(current) === "local") return;
-    const next = queue[queue.findIndex((t) => t.id === current.id) + 1];
-    const timer = setTimeout(() => {
-      if (prefs.preloadAudio) storeAudio(current);
-      if (prefs.preload && next && prefs.mode !== "one")
-        warmTrack(next, prefs.mode !== "shuffle");
-    }, 700);
-    return () => clearTimeout(timer);
-  }, [playing, queue, current, prefs.mode, prefs.preload, prefs.preloadAudio]);
+    const index = queue.findIndex((t) => t.id === current.id);
+    let timer,
+      stopped = false,
+      i = 0;
+    const count =
+      prefs.preload && prefs.mode !== "one"
+        ? Math.min(queue.length - 1, prefs.preloadCount || 3, 5)
+        : 0;
+    async function fill() {
+      if (
+        stopped ||
+        audio.paused ||
+        index < 0 ||
+        navigator.connection?.saveData
+      )
+        return;
+      if (audio.readyState < 3 || starting.current) {
+        timer = setTimeout(fill, 750);
+        return;
+      }
+      if (!i && prefs.preloadAudio)
+        storeAudio(streamTrack.current || preferred(current, prefs));
+      if (i >= count) return;
+      const next = queue[(index + ++i) % queue.length];
+      if (next)
+        await warmTrack(
+          preferred(next, prefs),
+          prefs.preloadAudio && prefs.mode !== "shuffle",
+        );
+      if (!stopped && i < count) timer = setTimeout(fill, 900);
+    }
+    timer = setTimeout(fill, 900);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [
+    playing,
+    queue,
+    current,
+    prefs.mode,
+    prefs.preload,
+    prefs.preloadAudio,
+    prefs.preloadCount,
+    prefs.musicQuality,
+  ]);
   function changeQueue(items) {
     queueRef.current = items;
     setQueue(items);
@@ -159,10 +203,29 @@ export function usePlayer({
     }
   }, [available, prefs.resume, scope]);
   useEffect(() => {
-    const update = () => setPlaying(!audio.paused);
+    let waiting,
+      stalled = false;
+    const wait = () => {
+      clearTimeout(waiting);
+      waiting = setTimeout(() => {
+        if (!audio.paused && !starting.current && audio.readyState < 3) {
+          stalled = true;
+          report("stall");
+        }
+      }, 300);
+    };
+    const update = () => {
+      clearTimeout(waiting);
+      if (stalled && !audio.paused) report("resume");
+      stalled = false;
+      setPlaying(!audio.paused);
+    };
+    audio.addEventListener("waiting", wait);
+    audio.addEventListener("stalled", wait);
     const error = () => {
       if (!starting.current && audio.error && audio.getAttribute("src")) {
-        invalidateStream(current);
+        invalidateStream(streamTrack.current || current);
+        report("audio");
         setPlaying(false);
         setBusy(false);
         setProblem(
@@ -177,6 +240,9 @@ export function usePlayer({
     audio.addEventListener("pause", update);
     audio.addEventListener("error", error);
     return () => {
+      clearTimeout(waiting);
+      audio.removeEventListener("waiting", wait);
+      audio.removeEventListener("stalled", wait);
       audio.removeEventListener("playing", update);
       audio.removeEventListener("pause", update);
       audio.removeEventListener("error", error);
@@ -224,7 +290,9 @@ export function usePlayer({
     starting.current?.abort();
     const controller = new AbortController();
     starting.current = controller;
-    const release = focusPlayback(track);
+    let selected = preferred(track, prefs);
+    let release = focusPlayback(selected);
+    streamTrack.current = selected;
     if (
       current?.id !== track.id &&
       recorded.current &&
@@ -265,23 +333,45 @@ export function usePlayer({
         : null;
       if (stream && version === seq.current)
         setVisual({ ...stream, id: track.id });
-      for (let n = 0; n < 2; n++) {
-        const url = stream
-          ? stream.audios?.[n] || stream.audio
-          : await playable(track, n > 0, controller.signal);
-        if (version !== seq.current) return;
-        if (!url) throw Error(t("没有可用的播放地址", "No playable stream"));
-        audio.src = url;
-        audio.currentTime =
-          startAt ||
-          (bili && track.startAt < track.duration ? track.startAt : 0) ||
-          0;
+      const choices = await alternatives(
+        track,
+        statuses,
+        prefs,
+        searchPage,
+        controller.signal,
+      );
+      if (version !== seq.current) return;
+      const original = selected;
+      for (let attempt = 0; attempt < choices.length + 2; attempt++) {
+        const n = Math.max(0, attempt - choices.length);
+        const candidate = attempt < choices.length;
+        selected = candidate ? preferred(choices[attempt], prefs) : original;
+        if (selected !== streamTrack.current) {
+          release();
+          release = focusPlayback(selected);
+          streamTrack.current = selected;
+        }
         try {
+          const url = stream
+            ? stream.audios?.[n] || stream.audio
+            : await playable(selected, n > 0, controller.signal);
+          if (version !== seq.current) return;
+          if (!url) throw Error(t("没有可用的播放地址", "No playable stream"));
+          audio.src = url;
+          audio.currentTime =
+            startAt ||
+            (bili && track.startAt < track.duration ? track.startAt : 0) ||
+            0;
           if (local) await audio.play();
           else
             await startStream(audio, controller.signal, n ? 15000 : 10000, t);
           if (version !== seq.current) return;
           setProblem("");
+          if (candidate)
+            notify(
+              t("正在使用会员音源 · ", "Using membership · ") +
+                sources[sourceOf(selected)],
+            );
           break;
         } catch (e) {
           if (
@@ -293,7 +383,9 @@ export function usePlayer({
           audio.pause();
           audio.removeAttribute("src");
           audio.load();
-          if (!local) invalidateStream(track);
+          if (!local) invalidateStream(selected);
+          if (candidate) continue;
+          if (!bili && e.status >= 400 && e.status < 500) throw e;
           if (local || n || (bili && !stream.audios?.[1]))
             throw e instanceof DOMException
               ? Error(
@@ -317,8 +409,10 @@ export function usePlayer({
       )
         extend(nextQueue);
     } catch (e) {
-      if (version === seq.current && e.name !== "AbortError")
+      if (version === seq.current && e.name !== "AbortError") {
+        report("source");
         setProblem(e.message || String(e));
+      }
     } finally {
       release();
       if (version === seq.current) {

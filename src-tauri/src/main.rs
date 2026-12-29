@@ -2,6 +2,8 @@
 mod bilibili;
 mod corners;
 mod desktop;
+mod diagnostics;
+mod instance;
 mod local;
 mod media;
 mod music_site;
@@ -112,7 +114,9 @@ fn open_project(app: tauri::AppHandle, project: String) -> Result<(), String> {
         "folia" => "https://github.com/chthollyphile/folia-major/tree/v0.8.6",
         _ => return Err("未知的开源项目".into()),
     };
-    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| e.to_string())
 }
 
 // 自动化测试同时隔离 WebView 配置和原生账号、文件索引。
@@ -124,6 +128,11 @@ fn data_directory(app: &tauri::AppHandle) -> tauri::Result<std::path::PathBuf> {
 }
 
 fn main() {
+    let instance = match instance::enter() {
+        Ok(Some(slot)) => Some(slot),
+        Ok(None) => return,
+        Err(_) => None,
+    };
     tauri::Builder::default()
         .register_asynchronous_uri_scheme_protocol("mintstream", streams::handle)
         .plugin(tauri_plugin_dialog::init())
@@ -151,7 +160,11 @@ fn main() {
                 }
             }
         })
-        .setup(|app| {
+        .setup(move |app| {
+            if let Some(slot) = instance {
+                slot.listen(app.handle().clone())
+            }
+            diagnostics::start(app.handle());
             if let Some(window) = app.get_webview_window("main") {
                 corners::install(&window);
             }
@@ -166,6 +179,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             output::output_control,
+            diagnostics::diagnostics,
+            instance::single_instance,
             output::audio_packet,
             bilibili::bili,
             service::request,
@@ -190,6 +205,11 @@ fn main() {
             open_author,
             open_project
         ])
-        .run(tauri::generate_context!())
-        .expect("无法启动薄荷音乐");
+        .build(tauri::generate_context!())
+        .expect("无法启动薄荷音乐")
+        .run(|_, event| {
+            if let tauri::RunEvent::Exit = event {
+                diagnostics::finish()
+            }
+        });
 }

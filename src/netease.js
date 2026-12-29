@@ -8,12 +8,13 @@ export function setLocalNetease(value) {
   local = value;
   revision++;
 }
+export let neteaseMember = null;
 export async function checkNetease() {
   if (!isTauri()) return false;
   try {
-    return (
-      (await invoke("netease_request", { action: "status" })).signed === true
-    );
+    const result = await invoke("netease_request", { action: "status" });
+    neteaseMember = result.vip ?? null;
+    return result.signed === true;
   } catch (e) {
     if (String(e).includes("网易云登录已失效")) return false;
     throw new Error(String(e));
@@ -44,7 +45,13 @@ export function neteaseRoute(path, body, method) {
   if (method === "POST" && ["playlist", "resolve", "lyrics"].includes(action)) {
     const item = action === "playlist" ? body?.playlist : body?.track;
     if (item?.provider === "netease")
-      return { action, id: String(item.rid || item.id).replace(/^ne-/, "") };
+      return {
+        action,
+        ...(action === "resolve" && item.quality
+          ? { quality: Number(item.quality) }
+          : {}),
+        id: String(item.rid || item.id).replace(/^ne-/, ""),
+      };
   }
 }
 export async function localRequest(args, signal) {

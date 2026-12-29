@@ -1,3 +1,4 @@
+import { SlidingGroup } from "./SlidingGroup";
 import { useEffect, useRef, useState } from "react";
 import { createStore, get, set, del } from "idb-keyval";
 import { Check, Images, ImagePlus, Trash2, Shuffle } from "lucide-react";
@@ -219,7 +220,7 @@ export function HomeDesign() {
     <section className="home-design">
       <div className="material-pick">
         <strong>{t("界面底板", "Surfaces")}</strong>
-        <div>
+        <SlidingGroup className="material-switch">
           {[
             ["classic", "经典黑白", "Classic"],
             ["acrylic", "亚克力", "Acrylic"],
@@ -232,22 +233,24 @@ export function HomeDesign() {
               {t(zh, en)}
             </button>
           ))}
+        </SlidingGroup>
+      </div>
+      <div className="material-details" data-open={acrylic} inert={!acrylic}>
+        <div>
+          <label className="home-range">
+            {t("底板透明度", "Transparency")}
+            <input
+              type="range"
+              min="10"
+              max="55"
+              value={prefs.shellAlpha}
+              style={{ "--played": ((prefs.shellAlpha - 10) * 100) / 45 + "%" }}
+              onChange={(e) => update({ shellAlpha: +e.target.value })}
+            />
+            <span>{prefs.shellAlpha}%</span>
+          </label>
         </div>
       </div>
-      {acrylic && (
-        <label className="home-range">
-          {t("底板透明度", "Transparency")}
-          <input
-            type="range"
-            min="10"
-            max="55"
-            value={prefs.shellAlpha}
-            style={{ "--played": ((prefs.shellAlpha - 10) * 100) / 45 + "%" }}
-            onChange={(e) => update({ shellAlpha: +e.target.value })}
-          />
-          <span>{prefs.shellAlpha}%</span>
-        </label>
-      )}
       <div className="scene-head">
         <strong>{t("私人漫游背景", "Radio background")}</strong>
         <button disabled={busy} onClick={() => input.current.click()}>

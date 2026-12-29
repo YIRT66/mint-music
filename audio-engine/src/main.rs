@@ -27,15 +27,18 @@ fn stream<T: SizedSample + FromSample<f32>>(
     let step = 48000.0 / config.sample_rate.0 as f64;
     let mut phase = 0.0;
     let mut waiting = true;
+    // 回调保留独立余量。写入线程短暂持锁时，继续消费已经取出的样本。
+    let mut data = VecDeque::<[f32; 2]>::with_capacity(BLOCK * 12);
     let silent = std::env::var("MINT_TEST").as_deref() == Ok("1");
     device.build_output_stream(
         config,
         move |buf: &mut [T], _| {
             buf.fill(T::from_sample(0.0));
-            let Ok(mut data) = frames.try_lock() else {
-                return;
-            };
-            if waiting && data.len() < BLOCK * 3 {
+            if let Ok(mut incoming) = frames.try_lock() {
+                let n = incoming.len().min(data.capacity() - data.len());
+                data.extend(incoming.drain(..n));
+            }
+            if waiting && data.len() < BLOCK * 4 {
                 capture::PEAK.store(0, Ordering::Relaxed);
                 return;
             }
@@ -134,12 +137,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut input = io::stdin().lock();
     let mut packets = 0;
     while input.read_exact(&mut block).is_ok() {
-        let mut q = frames.lock().unwrap();
-        if q.len() > BLOCK * 8 {
-            let n = q.len() - BLOCK * 3;
-            q.drain(..n);
-        }
-        for frame in block.chunks_exact(8) {
+        let mut packet = [[0f32; 2]; BLOCK];
+        for (out, frame) in packet.iter_mut().zip(block.chunks_exact(8)) {
             let sample = |x: &[u8]| {
                 let v = f32::from_le_bytes(x.try_into().unwrap());
                 if v.is_finite() {
@@ -148,8 +147,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     0.
                 }
             };
-            q.push_back([sample(&frame[..4]), sample(&frame[4..])]);
+            *out = [sample(&frame[..4]), sample(&frame[4..])];
         }
+        let mut q = frames.lock().unwrap();
+        let excess = (q.len() + BLOCK).saturating_sub(BLOCK * 10);
+        q.drain(..excess);
+        q.extend(packet);
         drop(q);
         packets += 1;
         if packets % 16 == 0 {

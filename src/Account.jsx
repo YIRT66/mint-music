@@ -8,12 +8,14 @@ import {
   LogOut,
   Eye,
   EyeOff,
-  ChevronRight,
   ExternalLink,
   Check,
   UserRound,
+  Heart,
+  ListMusic,
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
+import { membership } from "./entitlements.mjs";
 import { invalidateProvider } from "./cache";
 import { api } from "./platform";
 import { sources, load } from "./core.mjs";
@@ -660,7 +662,7 @@ export function Platforms({
       <header className="platform-heading">
         <h2>{t("音乐平台", "Music services")}</h2>
         <span>
-          {active.length} / {providers.length}
+          {t("已连接", "Connected")} {active.length} / {providers.length}
         </span>
         <button disabled={!!busy} onClick={() => sync()}>
           <RefreshCw className={busy === "sync" ? "loading" : ""} size={15} />
@@ -679,7 +681,12 @@ export function Platforms({
               <div className="provider-row">
                 <SourceIcon id={id} />
                 <div className="provider-name">
-                  <strong>{sourceLabel(id)}</strong>
+                  <strong>
+                    {sourceLabel(id)}
+                    {membership(item) === "yes" && (
+                      <small className="provider-vip">VIP</small>
+                    )}
+                  </strong>
                   <span className={linked ? "linked" : ""}>
                     {linked ? (
                       <>
@@ -707,6 +714,7 @@ export function Platforms({
                         onClick={() => open(id)}
                         disabled={!!busy}
                       >
+                        <ExternalLink size={14} />
                         {t("官网", "Website")}
                       </button>
                     )}
@@ -731,13 +739,18 @@ export function Platforms({
                         disabled={!!busy}
                         onClick={() => onImport(id)}
                       >
+                        <Heart size={15} />
                         {t("导入喜欢", "Import likes")}
                       </button>
                     )}
                     {onOpen && (
-                      <button disabled={!!busy} onClick={() => onOpen(id)}>
+                      <button
+                        className="service-lists"
+                        disabled={!!busy}
+                        onClick={() => onOpen(id)}
+                      >
+                        <ListMusic size={16} />
                         {t("平台歌单", "Playlists")}
-                        <ChevronRight size={15} />
                       </button>
                     )}
                     {logout && (

@@ -1,3 +1,4 @@
+import { SlidingGroup } from "./SlidingGroup";
 import { useEffect, useState, useRef } from "react";
 import {
   ChevronRight,
@@ -388,7 +389,7 @@ export function Community({ go, ready, connect }) {
         </div>
       ) : (
         <>
-          <div className="tabs">
+          <SlidingGroup className="tabs">
             {[
               ["playlists", t("公开歌单", "Playlists")],
               ["users", t("用户", "People")],
@@ -406,7 +407,7 @@ export function Community({ go, ready, connect }) {
                 {label}
               </button>
             ))}
-          </div>
+          </SlidingGroup>
           {tab !== "mine" && (
             <input
               className="community-search"

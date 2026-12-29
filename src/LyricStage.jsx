@@ -1,3 +1,4 @@
+import { SlidingGroup } from "./SlidingGroup";
 import { matches } from "./shortcuts.mjs";
 import { useState, useRef, useEffect, useLayoutEffect, useMemo } from "react";
 import {
@@ -830,7 +831,7 @@ export default function LyricStage({
         <Icon label={t("收起", "Collapse")} onClick={close}>
           <ChevronDown />
         </Icon>
-        <div className="mw-navigation">
+        <SlidingGroup className="mw-navigation">
           {[
             ["wall", "封面墙", "Wall", Grid2X2],
             ["single", "单曲", "Track", GalleryHorizontalEnd],
@@ -845,7 +846,7 @@ export default function LyricStage({
               {t(zh, en)}
             </button>
           ))}
-        </div>
+        </SlidingGroup>
         {view === "pv" && (
           <button
             className="ast-selector"

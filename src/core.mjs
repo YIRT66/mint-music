@@ -16,6 +16,12 @@ export const sourceOf = (t) =>
     : Object.keys(sources).find((k) => sources[k] === t?.source)) ||
   "local";
 export const defaults = {
+  captureWindow: false,
+  cacheMB: 1024,
+  preloadCount: 3,
+  wallMemory: 96,
+  musicQuality: {},
+  memberRouting: true,
   autoUpdates: true,
   shellMaterial: "classic",
   shellAlpha: 32,

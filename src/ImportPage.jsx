@@ -1,3 +1,4 @@
+import { SlidingGroup } from "./SlidingGroup";
 import { useState, useRef, useEffect } from "react";
 import {
   FileUp,
@@ -248,7 +249,7 @@ export function ImportPage({
   return (
     <div className="settings import-page">
       <h1>{t("导入歌单", "Import playlists")}</h1>
-      <div className="tabs">
+      <SlidingGroup className="tabs">
         {[
           ["platform", t("平台曲库", "Music services")],
           ["file", t("从文件导入", "Import file")],
@@ -263,7 +264,7 @@ export function ImportPage({
             {label}
           </button>
         ))}
-      </div>
+      </SlidingGroup>
       {mode === "platform" ? (
         <>
           <div className="setting-line">
@@ -364,7 +365,7 @@ export function ImportPage({
             </div>
           ) : (
             <>
-              <div className="segments">
+              <SlidingGroup className="segments">
                 {categories.map(([key, label]) => (
                   <button
                     key={key}
@@ -375,7 +376,7 @@ export function ImportPage({
                     {label}
                   </button>
                 ))}
-              </div>
+              </SlidingGroup>
               {scope === "liked" && list.length > 0 && (
                 <p className="import-note">
                   {t(

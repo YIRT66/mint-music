@@ -1,3 +1,4 @@
+import { Picker } from "./Picker";
 import { ShortcutSettings } from "./ShortcutSettings";
 import { globalKeys, nextSpeed } from "./shortcuts.mjs";
 import { useEffect, useRef, useState } from "react";
@@ -61,7 +62,7 @@ export function useKeys(player, notify) {
   }, [prefs.globalKeys, bindings, recording, notify, update]);
 }
 export function CacheSettings({ notify }) {
-  const { t } = useUI();
+  const { t, prefs, update } = useUI();
   const [stats, setStats] = useState(null),
     [clearing, setClearing] = useState(false);
   useEffect(() => {
@@ -76,7 +77,7 @@ export function CacheSettings({ notify }) {
       active = false;
       clearInterval(timer);
     };
-  }, []);
+  }, [prefs.cacheMB, clearing]);
   return (
     <section>
       <h2 data-section="cache">{t("缓存管理", "Cache")}</h2>
@@ -91,10 +92,48 @@ export function CacheSettings({ notify }) {
           "Preload playlists, artwork and next track",
         )}
       />
+      {[
+        ["preloadCount", t("预载曲目数", "Preload tracks"), [1, 2, 3, 5], ""],
+        [
+          "wallMemory",
+          t("封面解码缓存", "Artwork memory"),
+          [48, 96, 160, 256],
+          " MB",
+        ],
+        [
+          "cacheMB",
+          t("音频缓存上限", "Audio cache limit"),
+          [256, 512, 1024, 2048, 4096],
+          " MB",
+        ],
+      ].map(([field, label, values, unit]) => (
+        <div className="setting-line" key={field}>
+          {label}
+          <Picker
+            className="push option-picker"
+            label={label}
+            value={prefs[field]}
+            options={values.map((value) => ({ value, label: value + unit }))}
+            onChange={(value) => update({ [field]: Number(value) })}
+          />
+        </div>
+      ))}
+      <div className="setting-line">
+        {t("已解码封面", "Decoded artwork")}
+        <span className="push">
+          {stats
+            ? stats.wallCount +
+              " · " +
+              (stats.wallBytes / 1048576).toFixed(1) +
+              " MB"
+            : "–"}
+        </span>
+      </div>
       <div className="setting-line">
         {t("音频缓存", "Audio cache")}
         <span className="push">
-          {stats ? (stats.size / 1048576).toFixed(1) : "–"} MB / 512 MB
+          {stats ? (stats.size / 1048576).toFixed(1) : "–"} MB / {prefs.cacheMB}{" "}
+          MB
         </span>
       </div>
       <div className="setting-line">

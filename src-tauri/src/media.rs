@@ -1,5 +1,6 @@
 use crate::service::Service;
 use serde_json::{json, Value};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::{
     collections::{hash_map::DefaultHasher, HashMap},
     fs,
@@ -10,7 +11,7 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 use tauri::{AppHandle, Manager, State};
-const LIMIT: u64 = 512 * 1024 * 1024;
+static LIMIT: AtomicU64 = AtomicU64::new(1024 * 1024 * 1024);
 const SINGLE: u64 = 64 * 1024 * 1024;
 const AGE: u64 = 24 * 3600;
 #[derive(Default)]
@@ -36,6 +37,7 @@ impl AudioCache {
             return;
         };
         if token.is_empty()
+            || !track["quality"].is_null()
             || track["vip"] == true
             || result["vip"] == true
             || result["trial"] == true
@@ -139,8 +141,15 @@ pub async fn audio_cache(
         cache.clear(&dir);
         return Ok(json!(0));
     }
-    if action == "size" {
-        return Ok(json!(trim(&dir, LIMIT)));
+    if action == "limit" {
+        let mb = id.parse::<u64>().map_err(|_| "缓存容量无效")?;
+        if !matches!(mb, 256 | 512 | 1024 | 2048 | 4096) {
+            return Err("缓存容量无效".into());
+        }
+        LIMIT.store(mb * 1024 * 1024, Ordering::Relaxed);
+    }
+    if action == "size" || action == "limit" {
+        return Ok(json!(trim(&dir, LIMIT.load(Ordering::Relaxed))));
     }
     let tag = service.tag();
     if action == "namespace" {
@@ -231,7 +240,7 @@ pub async fn audio_cache(
             return Err("缓存已取消");
         }
         fs::rename(&tmp, &path).map_err(|_| "无法保存缓存")?;
-        trim(&dir, LIMIT);
+        trim(&dir, LIMIT.load(Ordering::Relaxed));
         Ok(())
     }
     .await;

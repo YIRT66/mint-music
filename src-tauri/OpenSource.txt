@@ -1,4 +1,4 @@
-薄荷音乐 2.3.7 · 朱翎
+薄荷音乐 2.3.8 · 朱翎
 
 Folia 歌词舞台
 
@@ -6,8 +6,8 @@ Folia v0.8.6 © 2026 chthollyphile 与各位贡献者
 https://github.com/chthollyphile/folia-major/tree/v0.8.6
 本发行版集成原版歌词渲染器、分词、样式参数和背景。组合发行版遵循 GNU AGPL v3，全文见随附的 Folia-AGPL-3.0.txt。
 薄荷音乐原创部分保留 MIT 许可。完整构建说明、改动、依赖及对应源码见
-https://github.com/YIRT66/mint-music/releases/tag/v2.3.7
-https://github.com/YIRT66/mint-music/tree/v2.3.7/integrations/folia-tools
+https://github.com/YIRT66/mint-music/releases/tag/v2.3.8
+https://github.com/YIRT66/mint-music/tree/v2.3.8/integrations/folia-tools
 本程序不提供任何担保。Folia 内置群唱素材说明与第三方许可见发行页的源码包。
 
 ## 歌词舞台 · 实景摄影

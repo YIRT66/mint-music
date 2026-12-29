@@ -1,3 +1,4 @@
+import { SlidingGroup } from "./SlidingGroup";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { editionKey } from "./pvAuto.mjs";
@@ -240,7 +241,7 @@ export function StageDirector({ direction, track, lines, apply }) {
   }
   return (
     <div className="pv-director">
-      <div className="pv-options">
+      <SlidingGroup className="pv-options">
         {[
           ["cloud", "自动", "Auto"],
           ["local", "仅本机", "Local"],
@@ -256,7 +257,7 @@ export function StageDirector({ direction, track, lines, apply }) {
             {t(zh, en)}
           </button>
         ))}
-      </div>
+      </SlidingGroup>
       <p>
         {active === "cloud"
           ? t(

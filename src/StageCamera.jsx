@@ -1,3 +1,4 @@
+import { SlidingGroup } from "./SlidingGroup";
 import { useEffect, useRef, useState } from "react";
 import { useUI } from "./ui";
 import { distances, routes, routeShots, arrangeJourney } from "./pvJourney.mjs";
@@ -173,7 +174,7 @@ export function StageCamera({ choose, selected, current }) {
     });
   }
   const options = (list, key, name) => (
-    <div className="pv-camera-options">
+    <SlidingGroup className="pv-camera-options">
       {list.map(([id, zh, en]) => (
         <button
           key={id}
@@ -185,7 +186,7 @@ export function StageCamera({ choose, selected, current }) {
           {t(zh, en)}
         </button>
       ))}
-    </div>
+    </SlidingGroup>
   );
   return (
     <div className="pv-material pv-camera">
@@ -214,7 +215,7 @@ export function StageCamera({ choose, selected, current }) {
       </h3>
       {options(lenses, "stageCamera", "lens")}
       <h3>{t("连续运镜", "Lyric path")}</h3>
-      <div className="pv-camera-options pv-routes">
+      <SlidingGroup className="pv-camera-options pv-routes">
         {routes.map(([id, zh, en]) => (
           <button
             key={id}
@@ -236,9 +237,9 @@ export function StageCamera({ choose, selected, current }) {
             {t(zh, en)}
           </button>
         ))}
-      </div>
+      </SlidingGroup>
       <h3>{t("句间距离", "Travel distance")}</h3>
-      <div className="pv-camera-options pv-distance">
+      <SlidingGroup className="pv-camera-options pv-distance">
         {distances.map(([id, zh, en]) => (
           <button
             key={id}
@@ -262,7 +263,7 @@ export function StageCamera({ choose, selected, current }) {
             {t(zh, en)}
           </button>
         ))}
-      </div>
+      </SlidingGroup>
       <label className="pv-level">
         <span>
           {t("运镜幅度", "Camera movement")}

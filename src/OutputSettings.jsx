@@ -113,22 +113,18 @@ export function OutputSettings({ notify }) {
       <div className="setting-line capture-setting">
         <span>{t("伴奏与应用捕获", "App audio capture")}</span>
         <div className="push">
-          {info?.visible && (
-            <button
-              className="link"
-              disabled={busy}
-              onClick={() => capture(false)}
-            >
-              {t("隐藏窗口", "Hide window")}
-            </button>
-          )}
           <button
-            className="bili-mode"
+            role="switch"
+            className="capture-switch"
+            aria-label={t("显示捕获窗口", "Show capture window")}
+            aria-checked={info?.visible ?? prefs.captureWindow}
             disabled={busy}
-            onClick={() => capture(true)}
+            onClick={() => capture(!(info?.visible ?? prefs.captureWindow))}
           >
             <AppWindow size={16} />
-            {t("显示捕获窗口", "Show capture window")}
+            {(info?.visible ?? prefs.captureWindow)
+              ? t("隐藏窗口", "Hide window")
+              : t("显示捕获窗口", "Show capture window")}
           </button>
         </div>
       </div>

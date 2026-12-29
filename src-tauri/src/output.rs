@@ -73,7 +73,7 @@ impl Output {
             let _ = child.wait();
             return Err("无法打开音频输出，请检查所选声卡是否在线".into());
         };
-        let (sender, receiver) = mpsc::sync_channel::<Vec<u8>>(6);
+        let (sender, receiver) = mpsc::sync_channel::<Vec<u8>>(12);
         std::thread::spawn(move || {
             for packet in receiver {
                 if input.write_all(&packet).is_err() {
@@ -113,6 +113,7 @@ pub async fn output_control(
         .as_mut()
         .is_some_and(|p| !matches!(p.child.try_wait(), Ok(None)))
     {
+        crate::diagnostics::log("output_exit");
         *active = None;
     }
     match action.as_str() {
@@ -123,7 +124,7 @@ pub async fn output_control(
                 return Err("输出设备名称无效".into());
             }
             if action == "restart" || active.as_ref().is_none_or(|p| p.device != device) {
-                let new = Output::start(device, capture.unwrap_or(true))?;
+                let new = Output::start(device, capture.unwrap_or(false))?;
                 *active = Some(new);
             }
         }

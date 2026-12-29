@@ -1,3 +1,4 @@
+import { SlidingGroup } from "./SlidingGroup";
 import { createContext, useContext, useEffect, useRef } from "react";
 import {
   Minus,
@@ -134,7 +135,15 @@ function repairCover(id) {
   albumImages.set(id, task);
   return task;
 }
-export function Art({ track, className = "", decoding }) {
+export function artworkTile(track) {
+  const url = artwork(track);
+  return /^https:\/\/p\d+\.music\.126\.net\/[^?#]+(?:\?param=\d+y\d+)?$/.test(
+    url,
+  )
+    ? url.split("?")[0] + "?param=480y480"
+    : url;
+}
+export function Art({ track, className = "", decoding, tile = false }) {
   const choices = covers(track),
     fallback = fallbackArt(track);
   const ref = useRef(null);
@@ -145,7 +154,8 @@ export function Art({ track, className = "", decoding }) {
     /^\d+$/.test(String(track.albumId || ""))
       ? String(track.albumId)
       : "";
-  const src = choices[0] || fallback;
+  const src = tile ? artworkTile(track) : choices[0] || fallback;
+  if (tile && choices[0] && choices[0] !== src) choices.unshift(src);
   useEffect(() => {
     const img = ref.current;
     if (!albumId || !img) return;
@@ -158,21 +168,25 @@ export function Art({ track, className = "", decoding }) {
         if (live && url && img.isConnected && url !== img.src) img.src = url;
       });
     }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          observer.disconnect();
-          repair();
-        }
-      },
-      { rootMargin: "120px" },
-    );
-    const observe = () => observer.observe(img);
+    let observer;
+    const observe = () => {
+      if (observer || started) return;
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries[0]?.isIntersecting) {
+            observer.disconnect();
+            repair();
+          }
+        },
+        { rootMargin: "120px" },
+      );
+      observer.observe(img);
+    };
     if (src === fallback || img.src.endsWith(fallback)) observe();
     img.addEventListener("mint-missing-cover", observe);
     return () => {
       live = false;
-      observer.disconnect();
+      observer?.disconnect();
       img.removeEventListener("mint-missing-cover", observe);
     };
   }, [albumId, src, fallback]);
@@ -255,7 +269,7 @@ export function Toggle({ label, field }) {
 export function Language() {
   const { prefs, update } = useUI();
   return (
-    <div className="choices">
+    <SlidingGroup className="choices">
       {[
         ["zh", "简体中文"],
         ["en", "English"],
@@ -269,14 +283,14 @@ export function Language() {
           {prefs.language === id && <Check />}
         </button>
       ))}
-    </div>
+    </SlidingGroup>
   );
 }
 export function Appearance({ settings = false }) {
   const { t, prefs, update } = useUI();
   return (
     <>
-      <div className="segments">
+      <SlidingGroup className="segments">
         {[
           ["light", t("浅色", "Light"), Sun],
           ["dark", t("深色", "Dark"), Moon],
@@ -291,7 +305,7 @@ export function Appearance({ settings = false }) {
             {label}
           </button>
         ))}
-      </div>
+      </SlidingGroup>
       <div className="color-line">
         <span>{t("主题色", "Accent")}</span>
         <div>

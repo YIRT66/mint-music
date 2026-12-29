@@ -1,3 +1,11 @@
+import { useSmoothWheel } from "./useSmoothWheel";
+import { preferred } from "./entitlements.mjs";
+import { artworkTile } from "./ui";
+import { getWallCache, resetWallCache } from "./wallCache.mjs";
+import { usePlugins, PluginPanel, PluginHost } from "./Plugins.jsx";
+import { Puzzle } from "lucide-react";
+import { sidebarItems, SidebarToggle } from "./SidebarEditor";
+import { PanelLeftDashed } from "lucide-react";
 import { matches, nextSpeed } from "./shortcuts.mjs";
 import { ShellArt } from "./RadioBackdrop";
 import { useUpdates, UpdateMessage } from "./Updates";
@@ -94,6 +102,7 @@ import {
   setLocalNetease,
   usesLocalNetease,
   checkNetease,
+  neteaseMember,
   localRequest,
 } from "./netease";
 import { completePlaylist } from "./imports.mjs";
@@ -103,7 +112,8 @@ import { showSiteList } from "./MusicSite";
 import { designStyle, designInk } from "./PlayerDesign";
 import { usePlayerMotion } from "./usePlayerMotion";
 
-const LyricStage = lazy(() => import("./LyricStage"));
+const loadStage = () => import("./LyricStage");
+const LyricStage = lazy(loadStage);
 
 export function PlayerApp({ replay }) {
   const updates = useUpdates();
@@ -131,7 +141,7 @@ export function PlayerApp({ replay }) {
   const [nav, setNav] = useState([{ page: "home" }]),
     [forward, setForward] = useState([]),
     [query, setQuery] = useState(""),
-    [collapsed, collapse] = useState(false);
+    [collapsed, collapse] = useState(!!prefs.sidebarCollapsed);
   const entry = nav.at(-1);
   const { page, data } = entry;
   const positions = useRef(new WeakMap());
@@ -203,7 +213,12 @@ export function PlayerApp({ replay }) {
   const fromIds = (ids) => ids.map((id) => index.get(id)).filter(Boolean);
   const currentRows = fromIds(db.history).filter((x) => sourceOf(x) === source);
   const likes = fromIds(db.liked).filter((x) => sourceOf(x) === source);
+  useEffect(() => {
+    resetWallCache();
+    return resetWallCache;
+  }, [owner, source, prefs.preload, prefs.wallMemory]);
   const player = usePlayer({
+    statuses,
     prefs,
     t,
     notify,
@@ -212,6 +227,17 @@ export function PlayerApp({ replay }) {
     extend,
     onListen: (track) => record(track, false),
     onSkip: (track) => record(track, true),
+  });
+  const plugins = usePlugins({
+    player,
+    search,
+    index,
+    likes,
+    like,
+    prefs,
+    go,
+    update,
+    notify,
   });
   const [deadline, setDeadline] = useState(0),
     [exiting, setExiting] = useState(false);
@@ -251,52 +277,11 @@ export function PlayerApp({ replay }) {
       document.removeEventListener("fullscreenchange", sync);
     };
   }, []);
-  useEffect(() => {
-    const node = main.current;
-    if (!prefs.smoothScroll || reduced || !node) return;
-    let target = 0,
-      lastTick = 0,
-      frame = 0;
-    function tick(now) {
-      const d = target - node.scrollTop;
-      const elapsed = lastTick ? Math.min(50, now - lastTick) : 16;
-      lastTick = now;
-      const delta = d * (1 - Math.exp(-elapsed / 54));
-      if (Math.abs(d) < 1.5 || Math.abs(delta) < 0.5) {
-        node.scrollTop = target;
-        frame = 0;
-        lastTick = 0;
-        return;
-      }
-      node.scrollTop += delta;
-      frame = requestAnimationFrame(tick);
-    }
-    function wheel(e) {
-      if (
-        e.ctrlKey ||
-        e.shiftKey ||
-        Math.abs(e.deltaY) < 55 ||
-        e.deltaX ||
-        e.target.closest("input,textarea,.settings-nav,.import-toolbar")
-      )
-        return;
-      e.preventDefault();
-      target = Math.max(
-        0,
-        Math.min(
-          node.scrollHeight - node.clientHeight,
-          (frame ? target : node.scrollTop) +
-            e.deltaY * (e.deltaMode === 1 ? 16 : 1),
-        ),
-      );
-      if (!frame) frame = requestAnimationFrame(tick);
-    }
-    node.addEventListener("wheel", wheel, { passive: false });
-    return () => {
-      cancelAnimationFrame(frame);
-      node.removeEventListener("wheel", wheel);
-    };
-  }, [prefs.smoothScroll, reduced, entry]);
+  useSmoothWheel(
+    main,
+    page !== "settings" && prefs.smoothScroll && !reduced,
+    entry,
+  );
 
   function showLyrics(open) {
     if (!open && fullscreen) toggleFullscreen(false);
@@ -335,8 +320,13 @@ export function PlayerApp({ replay }) {
     go(feature === "discover" ? "browse" : feature);
   }
   useEffect(() => {
-    setPreload(prefs.preload, prefs.preloadAudio);
-  }, [prefs.preload, prefs.preloadAudio]);
+    setPreload(
+      prefs.preload,
+      prefs.preloadAudio,
+      prefs.cacheMB,
+      prefs.preloadCount,
+    );
+  }, [prefs.preload, prefs.preloadAudio, prefs.cacheMB, prefs.preloadCount]);
   const warmSignature =
     cloud.db.favoritePlaylists.map((p) => p.provider + ":" + p.id).join(",") +
     "|" +
@@ -354,6 +344,7 @@ export function PlayerApp({ replay }) {
     prefs.preload,
     owner,
     warmSignature,
+    prefs.preloadCount,
   ]);
   const selected =
     online &&
@@ -400,6 +391,22 @@ export function PlayerApp({ replay }) {
     isBili(track) ? bili : sourceOf(track) === "local" ? local : cloud;
   const activeLib = libraryOf(barTrack);
   const onStage = lyrics && (!!stageLanding || prefs.playerStyle === "stage");
+  useEffect(() => {
+    if (!prefs.preload || onStage || navigator.connection?.saveData) return;
+    const timer = setTimeout(() => {
+      if (document.hidden || navigator.onLine === false) return;
+      loadStage().catch(() => {});
+      getWallCache(prefs.wallMemory).warm(
+        tracks
+          .slice(0, Math.min(36, 8 + prefs.preloadCount * 6))
+          .map((t) => [
+            artworkTile(t),
+            ["netease", "bilibili"].includes(t.provider),
+          ]),
+      );
+    }, 2400);
+    return () => clearTimeout(timer);
+  }, [tracks, prefs.preloadCount, prefs.preload, prefs.wallMemory, onStage]);
   const listening = lyrics && !onStage && isBili(barTrack);
   function enterLyricStage(landing = "pv") {
     if (landing !== "wall" && selected && !radio.length) {
@@ -623,6 +630,7 @@ export function PlayerApp({ replay }) {
         saveSnapshot("platforms", rows);
       } catch (e) {
         if (!valid()) return;
+        rows = rows.map((row) => ({ ...row, stale: true }));
         notify(e.message);
       }
     }
@@ -649,6 +657,7 @@ export function PlayerApp({ replay }) {
           {
             id: "netease",
             localSite: true,
+            vip: neteaseMember,
             authenticated: true,
             connected: true,
           },
@@ -693,7 +702,7 @@ export function PlayerApp({ replay }) {
         setUser(last);
         snapshot("platforms").then((saved) => {
           if (id === sessionId.current && saved && !cloudRows.current.length)
-            setStatuses(saved);
+            setStatuses(saved.map((row) => ({ ...row, stale: true })));
         });
       }
       const [{ user: identity }, legal] = await Promise.all([
@@ -903,7 +912,8 @@ export function PlayerApp({ replay }) {
         playAfterCheck.current = null;
         player.play(batch[0], batch, true);
       }
-      if (reset && prefs.preload && batch[0]) warmTrack(batch[0]);
+      if (reset && prefs.preload && batch[0])
+        warmTrack(preferred(batch[0], prefs));
       if (!music?.length)
         setFailure(t("这个音源暂时没有漫游曲目", "No radio tracks available"));
     });
@@ -1124,6 +1134,7 @@ export function PlayerApp({ replay }) {
   function renderTracks(rows, isRadio = false, playRows = rows) {
     return (
       <TrackList
+        statuses={statuses}
         rows={rows}
         playRows={playRows}
         player={player}
@@ -1322,6 +1333,7 @@ export function PlayerApp({ replay }) {
           }}
         />
       );
+    if (page === "plugin") return <PluginPanel plugins={plugins} id={data} />;
     if (page === "features") return <Features launch={launch} />;
     if (page === "library")
       return (
@@ -1405,7 +1417,12 @@ export function PlayerApp({ replay }) {
         account
       ) : (
         <Settings
+          refreshAccounts={verified ? refresh : null}
+          plugins={plugins}
+          go={go}
           updates={updates}
+          key={data || "audio"}
+          statuses={statuses}
           {...{
             account,
             deadline,
@@ -1425,6 +1442,15 @@ export function PlayerApp({ replay }) {
     if (page === "search")
       return (
         <Results
+          key={data}
+          initialTab={entry.searchTab}
+          onTab={(searchTab) =>
+            setNav((prev) => [
+              ...prev.slice(0, -1),
+              { ...prev.at(-1), searchTab },
+            ])
+          }
+          openMV={(id) => go("bili", id, true)}
           term={data}
           {...{ search, renderTracks, openList, ready, openArtist, openAlbum }}
           login={connect}
@@ -1613,6 +1639,11 @@ export function PlayerApp({ replay }) {
       }
     >
       <ShellArt />
+      {plugins.list
+        .filter((x) => x.enabled)
+        .map((p) => (
+          <PluginHost key={p.id} plugin={p} plugins={plugins} scope={owner} />
+        ))}
       <UpdateMessage
         state={updates}
         quiet={!!(lyrics || fullscreen || auth || policy || drawer)}
@@ -1620,65 +1651,128 @@ export function PlayerApp({ replay }) {
       <aside className="sidebar" inert={onStage}>
         <div className="side-top" data-tauri-drag-region="">
           <Brand />
+          <button
+            className="edit-side"
+            aria-label={t("编辑侧栏", "Edit sidebar")}
+            title={t("编辑侧栏", "Edit sidebar")}
+            onClick={() => go("settings", "sidebar")}
+          >
+            <PanelLeftDashed size={17} />
+          </button>
         </div>
         <nav>
-          {navButton("home", Compass)}
-          {navButton("radio", Radio)}
-          <button
-            className="nav-item"
-            title={t("歌词舞台", "Lyric stage")}
-            onClick={() => enterLyricStage("wall")}
-          >
-            <Orbit />
-            <span>{t("歌词舞台", "Lyric stage")}</span>
-          </button>
-          {navButton("bili", TvMinimalPlay)}
-          {navButton("community", UsersRound)}
-          <h3>{t("我的音乐", "Library")}</h3>
-          {navButton("liked", Heart, likes.length)}
-          {navButton("recent", History)}
-          {navButton("local", FolderOpen)}
-          {online && navButton("saved", ListMusic)}
-          <h3>
-            {t("我的歌单", "Playlists")}
-            <Icon
-              className="push"
-              label={t("导入歌单", "Import playlists")}
-              onClick={() => go("library")}
-            >
-              <ArrowDownToLine />
-            </Icon>
-            <Icon
-              label={t("新建歌单", "New playlist")}
-              onClick={() => (ready ? setCreate({}) : connect())}
-            >
-              <Plus />
-            </Icon>
-          </h3>
-          {db.playlists.map((list) => (
-            <button
-              key={list.id}
-              className={
-                "nav-item " + (currentList?.id === list.id ? "active" : "")
-              }
-              onClick={() => go("playlist", list.id)}
-            >
-              <Art track={list.customCover ? list : index.get(list.ids[0])} />
-              <span>{list.name}</span>
-            </button>
-          ))}
-          {!db.playlists.length && (
-            <button
-              className="nav-item new-list"
-              onClick={() => (ready ? setCreate({}) : connect())}
-            >
-              <Plus />
-              <span>{t("新建歌单", "New playlist")}</span>
-            </button>
-          )}
+          {sidebarItems(prefs, collapsed).map(([id, I, zh, en]) => {
+            if (id === "playlists" && collapsed)
+              return (
+                <button
+                  key={id}
+                  className="nav-item"
+                  title={t(zh, en)}
+                  onClick={() => go("library")}
+                >
+                  <I />
+                </button>
+              );
+            if (id === "playlists")
+              return (
+                <div className="side-playlists" key={id}>
+                  {" "}
+                  <h3>
+                    {t("我的歌单", "Playlists")}
+                    <Icon
+                      className="push"
+                      label={t("导入歌单", "Import playlists")}
+                      onClick={() => go("library")}
+                    >
+                      <ArrowDownToLine />
+                    </Icon>
+                    <Icon
+                      label={t("新建歌单", "New playlist")}
+                      onClick={() => (ready ? setCreate({}) : connect())}
+                    >
+                      <Plus />
+                    </Icon>
+                  </h3>
+                  {db.playlists.map((list) => (
+                    <button
+                      key={list.id}
+                      className={
+                        "nav-item " +
+                        (currentList?.id === list.id ? "active" : "")
+                      }
+                      onClick={() => go("playlist", list.id)}
+                    >
+                      <Art
+                        track={list.customCover ? list : index.get(list.ids[0])}
+                      />
+                      <span>{list.name}</span>
+                    </button>
+                  ))}
+                  {!db.playlists.length && (
+                    <button
+                      className="nav-item new-list"
+                      onClick={() => (ready ? setCreate({}) : connect())}
+                    >
+                      <Plus />
+                      <span>{t("新建歌单", "New playlist")}</span>
+                    </button>
+                  )}
+                </div>
+              );
+
+            const label = t(zh, en);
+            return (
+              <button
+                key={id}
+                title={label}
+                onPointerEnter={
+                  id === "stage" && prefs.preload
+                    ? () => loadStage().catch(() => {})
+                    : undefined
+                }
+                className={
+                  "nav-item " +
+                  (page === (id === "discover" ? "browse" : id) ? "active" : "")
+                }
+                onClick={() =>
+                  id === "stage"
+                    ? enterLyricStage("wall")
+                    : id === "saved" && !online
+                      ? connect()
+                      : launch(id)
+                }
+              >
+                <I />
+                <span>{label}</span>
+                {id === "liked" && likes.length > 0 && (
+                  <small>{likes.length}</small>
+                )}
+              </button>
+            );
+          })}
+          {plugins.list
+            .filter(
+              (p) =>
+                p.enabled &&
+                plugins.panels[p.id] &&
+                !prefs.hiddenPlugins?.includes(p.id),
+            )
+            .map((p) => (
+              <button
+                key={p.id}
+                className={
+                  "nav-item " +
+                  (page === "plugin" && data === p.id ? "active" : "")
+                }
+                onClick={() => go("plugin", p.id)}
+                title={p.name}
+              >
+                <Puzzle />
+                <span>{p.name}</span>
+              </button>
+            ))}
         </nav>
         <div className="side-bottom">
-          {navButton("features", LayoutGrid)}
           {navButton("settings", Settings2)}
           <button className="profile" onClick={connect}>
             {user?.avatar ? (
@@ -1699,9 +1793,12 @@ export function PlayerApp({ replay }) {
         <header className="topbar" data-tauri-drag-region="">
           <Icon
             label={t("切换侧栏", "Toggle sidebar")}
-            onClick={() => collapse(!collapsed)}
+            onClick={() => {
+              collapse(!collapsed);
+              update({ sidebarCollapsed: !collapsed });
+            }}
           >
-            <PanelLeft />
+            <SidebarToggle prefs={prefs} />
           </Icon>
           <Icon
             label={t("后退", "Back")}
@@ -1738,7 +1835,7 @@ export function PlayerApp({ replay }) {
           />
           <WindowButtons />
         </header>
-        <div className="viewport" ref={main}>
+        <div className="viewport" data-view={page} ref={main}>
           <div
             key={
               page +

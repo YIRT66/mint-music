@@ -1,0 +1,872 @@
+/* 设置的视口由工作区分配，标题、分类和播放栏不参与内容滚动。 */
+.viewport[data-view="settings"] {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.viewport[data-view="settings"] > .page {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-block: 0;
+  animation: none;
+}
+.viewport[data-view="settings"] .failure {
+  flex: none;
+}
+.viewport .preferences {
+  --pref-edge: clamp(14px, 1.6vw, 23px);
+  --pref-fill: var(--panel);
+  --pref-control: var(--surface);
+  --pref-rule: color-mix(in srgb, var(--ink) 9%, transparent);
+  --pref-radius: 18px;
+  --pref-h: clamp(50px, 7.8dvh, 68px);
+  flex: 1;
+  display: grid;
+  grid-template-columns: clamp(153px, 15vw, 194px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  min-height: 0;
+  width: 100%;
+  max-width: 1110px;
+  margin: 0 auto;
+  gap: clamp(20px, 3.2vw, 52px);
+  padding: 3px 0 12px;
+}
+.shell[data-material="acrylic"] .preferences {
+  --pref-fill: color-mix(
+    in srgb,
+    var(--bg) 31%,
+    color-mix(in srgb, var(--ink) 6%, transparent)
+  );
+  --pref-control: color-mix(in srgb, var(--ink) 8%, transparent);
+  --pref-rule: color-mix(in srgb, var(--ink) 12%, transparent);
+  --panel: var(--pref-fill);
+  --line: var(--pref-rule);
+  --muted: color-mix(in srgb, var(--ink) 73%, transparent);
+}
+.shell[data-material="acrylic"]
+  .preferences
+  .settings-nav
+  button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  color: var(--ink);
+}
+.viewport .preferences :is(.settings-index, .settings-detail) {
+  min-height: 0;
+  min-width: 0;
+  max-height: none;
+  position: static;
+  display: grid;
+  grid-template-rows: var(--pref-h) minmax(0, 1fr);
+  padding: 0;
+  overflow: hidden;
+}
+.preferences :is(.settings-heading, .settings-index h1) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  line-height: 1.25;
+  min-width: 0;
+}
+.preferences .settings-heading {
+  justify-content: space-between;
+  padding-right: 14px;
+}
+.preferences .settings-index h1,
+.preferences .settings-heading h2 {
+  font-weight: 680;
+  letter-spacing: -0.03em;
+  font-size: 23px;
+  margin: 0;
+  line-height: 1.3;
+}
+.preferences .settings-index h1 {
+  padding-left: 12px;
+}
+.preferences .settings-heading button {
+  border-radius: 12px;
+  background: var(--pref-fill);
+  padding: 8px 13px;
+  font-size: 13px;
+  transition: background 0.18s;
+}
+.preferences .settings-heading button:hover {
+  background: var(--soft);
+}
+.preferences .settings-scroll,
+.viewport .preferences .settings-nav {
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: auto;
+  scroll-padding: 8px 0;
+  overflow-anchor: none;
+}
+.preferences .settings-scroll {
+  padding: 0 7px 0 1px;
+}
+.viewport .preferences .settings-nav {
+  container-type: size;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 5px 0 0;
+}
+.viewport .preferences .settings-nav button {
+  flex: 0 0 auto;
+  min-height: clamp(34px, calc((100cqh - 28px) / 14), 44px);
+  padding: 6px 12px;
+  line-height: 1.32;
+  font-size: 14px;
+  white-space: normal;
+}
+.preferences :is(.settings-scroll, .settings-nav)::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.preferences :is(.settings-scroll, .settings-nav)::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+.preferences :is(.settings-scroll, .settings-nav)::-webkit-scrollbar-track {
+  background: transparent;
+}
+.preferences :is(.settings-scroll, .settings-nav)::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 10px;
+}
+.preferences
+  :is(.settings-scroll, .settings-nav):is(
+    :hover,
+    :focus-within
+  )::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+}
+.preferences .settings-scroll .setting-page.settings {
+  width: 100%;
+  max-width: none;
+  padding: 0 0 22px;
+  margin: 0;
+  min-width: 0;
+}
+.settings-scroll .setting-page :is(.account-page, .tool-page) > h1:first-child,
+.settings-scroll .setting-page > section > h2[data-section] {
+  display: none;
+}
+.preferences .setting-page :is(.setting-line, .toggle-line) {
+  font-size: 15px;
+  line-height: 1.5;
+  gap: 10px 14px;
+  min-height: 55px;
+}
+.preferences .setting-page .toggle-line {
+  text-align: left;
+  justify-content: space-between;
+}
+.preferences .setting-page .switch {
+  margin-left: auto;
+}
+.preferences .setting-page :is(.setting-line, .toggle-line):not(:last-child) {
+  border-bottom-color: var(--pref-rule);
+}
+.preferences
+  .setting-page
+  :is(
+    .prefs-block,
+    .nav-edit-group,
+    .membership-list,
+    .log-panel,
+    .plugin-card,
+    .updates-panel
+  ) {
+  background: var(--pref-fill);
+  border-radius: var(--pref-radius);
+  border: 1px solid var(--pref-rule);
+  padding: 2px var(--pref-edge);
+  margin: 0;
+  min-width: 0;
+}
+.preferences .setting-page .prefs-block + .prefs-block,
+.preferences .setting-page .plugin-card {
+  margin-top: 16px;
+}
+.preferences .setting-page .prefs-block .setting-line:has(> .source-select) {
+  padding-block: 4px;
+}
+.preferences .prefs-block .source-select {
+  width: 100%;
+  justify-content: flex-start;
+  background: transparent;
+  padding: 8px 0;
+  min-height: 43px;
+  border-radius: 10px;
+}
+.preferences .prefs-block .source-select svg:last-child {
+  margin-left: auto;
+}
+.preferences .prefs-block .source-select span {
+  flex: 1;
+  text-align: left;
+}
+.preferences .prefs-block .process-info {
+  padding: 12px 0;
+  background: none;
+  border-radius: 0;
+  border-block: 1px solid var(--pref-rule);
+  gap: 12px;
+  margin: 0;
+}
+.preferences .prefs-block .process-info > div {
+  min-width: 0;
+  flex: 1 1 180px;
+}
+.preferences .prefs-block .process-info span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.preferences .prefs-block .audio-process {
+  border-bottom: 1px solid var(--pref-rule);
+}
+.preferences
+  .setting-page
+  .prefs-block
+  :is(.option-picker, .process-info button, .capture-switch),
+.preferences
+  .setting-page
+  :is(
+    .edit-entry button:not(.edit-nav-icon),
+    .plugin-card button,
+    .log-actions button,
+    .updates-panel .secondary
+  ) {
+  background: var(--pref-control);
+  border: 1px solid var(--pref-rule);
+}
+.preferences
+  .setting-page
+  :is(
+    .option-picker,
+    .capture-switch,
+    .process-info button,
+    .nav-edit-row button,
+    .update-row button
+  ):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.preferences .setting-page .volume-line input {
+  flex: 1 1 100px;
+  min-width: 60px;
+}
+.preferences .setting-page .volume-line small {
+  min-width: 39px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.preferences .setting-page .nav-edit-head {
+  margin: 21px 2px 10px;
+  min-height: 32px;
+  flex-wrap: wrap;
+}
+.preferences .setting-page .nav-edit-head:first-child {
+  margin-top: 0;
+}
+.preferences .setting-page .nav-edit-head button {
+  font-size: 13px;
+}
+.preferences .setting-page .member-row {
+  min-height: 50px;
+  gap: 12px;
+}
+.member-row span[data-state] {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+}
+.member-row span[data-state] i {
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  opacity: 0.5;
+}
+.member-row span[data-state="yes"] i {
+  opacity: 1;
+}
+[data-theme="dark"] .member-row span[data-state="yes"] {
+  color: #67deb4;
+}
+.preferences .membership-note {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 11px 4px 0;
+}
+.preferences .setting-page.settings > section.updates-panel {
+  padding: var(--pref-edge);
+  border: 1px solid var(--pref-rule);
+  margin: 0 0 22px;
+  border-radius: var(--pref-radius);
+  background: var(--pref-fill);
+}
+.preferences .updates-panel .update-row {
+  gap: 12px 18px;
+  margin: 0 0 12px;
+}
+.preferences .updates-panel .update-row strong {
+  font-size: 17px;
+  line-height: 1.5;
+}
+.preferences .updates-panel .update-row .secondary {
+  min-height: 37px;
+  height: auto;
+  padding: 8px 15px;
+  font-size: 14px;
+  white-space: normal;
+}
+.preferences .updates-panel .toggle-line {
+  margin: 0 0 11px;
+  padding: 12px 0;
+  border-block: 1px solid var(--pref-rule);
+}
+.preferences .update-links {
+  gap: 8px 16px;
+  line-height: 1.6;
+}
+.preferences .update-links small {
+  font-size: 12px;
+}
+.preferences .settings-about {
+  gap: clamp(18px, 2.5vw, 35px);
+  margin: 0 0 10px;
+  align-items: center;
+  padding: 4px 2px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.97fr);
+}
+.preferences .settings-about .mint-about {
+  gap: 15px;
+  padding: 0;
+  border: 0;
+}
+.preferences .settings-about .about-person {
+  gap: 13px;
+}
+.preferences .settings-about .about-person img {
+  width: 56px;
+  height: 56px;
+}
+.preferences .settings-about .about-person strong {
+  font-size: 21px;
+}
+.preferences .settings-about .mint-version {
+  display: none;
+}
+.preferences .settings-about .mint-about p {
+  margin: 0;
+  line-height: 1.8;
+  color: var(--muted);
+  font-size: 14px;
+}
+.preferences .settings-about .about-links {
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.preferences .settings-about .about-links button {
+  padding: 9px 14px;
+  font-size: 13px;
+}
+.preferences .settings-about .about-credits {
+  padding-top: 13px;
+  text-align: left;
+  justify-content: flex-start;
+}
+.preferences .settings-about .screen {
+  width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--pref-rule);
+}
+.preferences .setting-page .settings-about .screen img {
+  max-height: none;
+  width: 100%;
+  display: block;
+}
+.preferences .setting-page .plugin-card,
+.preferences .setting-page section.log-panel {
+  padding: var(--pref-edge);
+}
+.preferences .setting-page .bindings header {
+  margin-top: 0;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.preferences .setting-page .binding-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(88px, max-content) 28px;
+  gap: 10px;
+  align-items: center;
+}
+.preferences .setting-page .binding-key {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  word-break: break-word;
+  padding: 7px 11px;
+}
+.preferences .setting-page .provider-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.preferences .setting-page .provider-actions button {
+  max-width: 100%;
+  white-space: normal;
+  min-height: 33px;
+  height: auto;
+}
+.preferences .setting-page .color-line {
+  flex-wrap: wrap;
+  gap: 11px;
+}
+.preferences .setting-page .color-line > div {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 9px;
+}
+@container (max-width:610px) {
+  .preferences .settings-about {
+    grid-template-columns: 1fr;
+  }
+  .preferences .settings-about .release {
+    width: 100%;
+    max-width: 430px;
+    justify-self: center;
+  }
+  .preferences .setting-page .design-modes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .preferences .setting-page .design-modes button {
+    min-width: 0;
+  }
+  .preferences .setting-page .provider-row {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .preferences .setting-page .provider-actions {
+    margin-left: auto;
+  }
+  .preferences .setting-page .update-links small {
+    margin-left: 0;
+  }
+  .preferences .setting-page .scene-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-height: 700px) {
+  .viewport .preferences {
+    --pref-h: 46px;
+  }
+  .preferences .settings-index h1,
+  .preferences .settings-heading h2 {
+    font-size: 21px;
+  }
+  .viewport .preferences .settings-nav button {
+    min-height: 34px;
+    padding-block: 6px;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .shell[data-material="acrylic"] .preferences {
+    --pref-fill: var(--bg);
+    --pref-control: var(--bg);
+  }
+}
+
+/* 用内描边标出选中项，首尾两格与滚动区域保持同宽。 */
+.preferences :is(.settings-nav, .settings-scroll) {
+  scrollbar-color: auto;
+  scrollbar-width: auto;
+}
+.preferences .setting-page :is(.design-preview, .caption-demo) {
+  border-radius: var(--pref-radius);
+  box-shadow: inset 0 0 0 1px #ffffff12;
+  border: none;
+}
+.preferences .design-modes {
+  gap: clamp(9px, 1vw, 15px);
+  margin: 17px 0 19px;
+}
+.preferences .design-modes button {
+  position: relative;
+  gap: 8px;
+  outline-offset: -2px;
+}
+.preferences .design-modes .wash-choice {
+  border-radius: 13px;
+  outline: none;
+  box-shadow: none;
+  transition: transform 0.23s cubic-bezier(0.21, 0.76, 0.29, 1);
+}
+.preferences .design-modes .wash-choice::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 15%, transparent);
+  transition: box-shadow 0.2s;
+}
+.preferences .design-modes button[aria-pressed="true"] .wash-choice::after {
+  box-shadow:
+    inset 0 0 0 2px var(--ink),
+    inset 0 0 0 4px color-mix(in srgb, var(--bg) 85%, transparent);
+}
+.preferences .design-modes button:hover .wash-choice {
+  transform: translateY(-2px);
+}
+.preferences .design-modes button:active .wash-choice {
+  transform: scale(0.97);
+}
+.preferences .design-modes .wash-choice i {
+  right: 9px;
+  bottom: 9px;
+  box-shadow: 0 1px 5px #0003;
+}
+.preferences .setting-page .workshop {
+  margin: 0 0 16px;
+}
+.preferences .workshop :is(.workshop-toggle, .workshop-tools) {
+  background: var(--pref-fill);
+  border: 1px solid var(--pref-rule);
+  border-radius: 15px;
+  padding: 14px var(--pref-edge);
+  gap: 11px;
+  min-height: 53px;
+  transition:
+    background 0.22s,
+    border-color 0.22s;
+}
+.preferences .workshop .workshop-toggle:hover {
+  background: color-mix(in srgb, var(--ink) 6%, var(--pref-fill));
+  border-color: color-mix(in srgb, var(--ink) 19%, transparent);
+}
+.preferences .workshop-toggle svg:last-child {
+  transition: transform 0.22s;
+}
+.preferences .workshop-toggle span {
+  font-size: 13px;
+}
+.preferences .workshop .workshop-grid {
+  padding: 5px;
+  scrollbar-width: thin;
+}
+.preferences .setting-page .background-controls {
+  background: var(--pref-fill);
+  border: 1px solid var(--pref-rule);
+  border-radius: var(--pref-radius);
+  padding: 2px var(--pref-edge);
+  min-width: 0;
+}
+.preferences
+  .setting-page
+  .background-controls
+  :is(.setting-line, .toggle-line, .design-range),
+.preferences
+  .setting-page
+  .lyric-settings
+  :is(.setting-line, .toggle-line, .lyric-palette) {
+  min-height: 55px;
+  font-size: 15px;
+  font-weight: 450;
+  line-height: 1.5;
+  border: 0;
+  padding: 10px 0;
+  margin: 0;
+}
+.preferences
+  .setting-page
+  :is(.background-controls, .lyric-settings .prefs-block)
+  > :is(.setting-line, .toggle-line, .design-range, .lyric-palette):not(
+    :last-child
+  ) {
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.preferences .setting-page .background-controls .option-picker {
+  margin-left: auto;
+  background: var(--pref-control);
+  border: 1px solid var(--pref-rule);
+}
+.preferences .setting-page .lyric-settings .caption-demo {
+  margin-bottom: 16px;
+}
+.preferences .setting-page .lyric-settings .line-choices {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  border: 1px solid var(--pref-rule);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  padding: 3px;
+  gap: 2px;
+  border-radius: 12px;
+}
+.preferences .lyric-settings .line-choices button {
+  height: 31px;
+  padding: 0 12px;
+  min-width: 60px;
+  color: var(--muted);
+  border-radius: 9px;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.preferences .lyric-settings .line-choices button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 3px #0001;
+  font-weight: 600;
+}
+.shell[data-material="acrylic"]
+  .preferences
+  .lyric-settings
+  .line-choices
+  button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+  box-shadow: inset 0 0 0 1px var(--pref-rule);
+}
+.preferences .setting-page .lyric-palette > div {
+  gap: 11px;
+  padding: 4px;
+}
+.preferences .setting-page .lyric-palette button {
+  width: 24px;
+  height: 24px;
+  transition: transform 0.17s;
+}
+.preferences .setting-page .lyric-palette button:hover {
+  transform: scale(1.08);
+}
+.preferences .setting-page .lyric-palette button[aria-pressed="true"] {
+  outline: 1.5px solid var(--ink);
+  outline-offset: 2px;
+}
+.preferences .setting-page .lyric-settings .volume-line,
+.preferences .background-controls .design-range {
+  display: grid;
+  grid-template-columns: minmax(86px, 0.65fr) minmax(80px, 2fr) 64px;
+  gap: 14px;
+}
+.preferences .setting-page .lyric-settings .volume-line input {
+  width: 100%;
+  min-width: 0;
+}
+.preferences .setting-page .lyric-settings .volume-line small,
+.preferences .background-controls output {
+  font-size: 13px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  text-align: right;
+}
+.preferences .setting-page .caption-reset {
+  padding: 9px 13px;
+  border-radius: 11px;
+  background: var(--pref-fill);
+  font-size: 14px;
+  margin-top: 16px;
+}
+.preferences .setting-page .lyric-settings .caption-layout > p {
+  margin: 10px 0;
+  font-size: 13px;
+}
+
+@container (max-width:480px) {
+  .preferences .lyric-settings .line-choices button {
+    min-width: 0;
+    padding-inline: 8px;
+  }
+  .preferences .setting-page .lyric-settings .volume-line,
+  .preferences .background-controls .design-range {
+    grid-template-columns: minmax(83px, 0.85fr) minmax(62px, 2fr) 57px;
+    gap: 8px;
+  }
+}
+
+/* 轨道与鼠标命中区分开，避免细轨难拖，百分比和时差保留固定的数值列。 */
+.preferences .setting-page :is(.volume-line, .design-range, .home-range),
+.preferences .setting-page .lyric-settings .volume-line,
+.preferences .setting-page .background-controls .design-range {
+  display: grid;
+  grid-template-columns: minmax(100px, 0.72fr) minmax(68px, 2fr) 70px;
+  align-items: center;
+  gap: 15px;
+  min-height: 54px;
+  margin-block: 0;
+  padding-block: 9px;
+}
+.preferences
+  .setting-page
+  :is(.volume-line, .design-range, .home-range)
+  input[type="range"] {
+  --rail: 5px;
+  --knob: 18px;
+  --track: color-mix(in srgb, var(--ink) 14%, transparent);
+  --range-fill: color-mix(in srgb, var(--brand) 92%, transparent);
+  --fill-begin: 0%;
+  --fill-end: var(--played, 0%);
+  display: block;
+  position: relative;
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  height: 34px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  touch-action: pan-y;
+  outline: none;
+}
+.preferences .setting-page input[type="range"][data-centered="true"] {
+  --fill-begin: min(50%, var(--played));
+  --fill-end: max(50%, var(--played));
+  background: linear-gradient(var(--muted), var(--muted)) center / 1px 11px
+    no-repeat;
+}
+.preferences .setting-page input[type="range"]::-webkit-slider-runnable-track {
+  height: var(--rail);
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--track) 0 var(--fill-begin),
+    var(--range-fill) var(--fill-begin) var(--fill-end),
+    var(--track) var(--fill-end) 100%
+  );
+}
+.preferences .setting-page input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--knob);
+  height: var(--knob);
+  margin-top: calc((var(--rail) - var(--knob)) / 2);
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid #10141918;
+  box-shadow:
+    0 1px 2px #10141921,
+    0 2px 6px #10141924;
+  transition:
+    transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.18s;
+  cursor: grab;
+}
+.preferences .setting-page input[type="range"]:hover::-webkit-slider-thumb {
+  transform: scale(1.09);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--brand) 9%, transparent),
+    0 2px 6px #0003;
+}
+.preferences .setting-page input[type="range"]:active::-webkit-slider-thumb {
+  cursor: grabbing;
+  transform: scale(1.16);
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, var(--brand) 14%, transparent),
+    0 2px 7px #0003;
+}
+.preferences
+  .setting-page
+  input[type="range"]:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 4px var(--brand);
+}
+.preferences
+  .setting-page
+  :is(.volume-line, .design-range, .home-range)
+  > input[type="range"]
+  + :is(output, span, small) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: end;
+  font:
+    550 13px/1.2 "Segoe UI Variable",
+    "Segoe UI",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+  border: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  border-radius: 9px;
+  min-width: 0;
+  width: 62px;
+  height: 29px;
+  margin: 0;
+  color: var(--ink);
+  transition:
+    color 0.17s,
+    background 0.17s,
+    border-color 0.17s;
+}
+.preferences
+  .setting-page
+  .caption-sliders
+  input[data-centered="true"]
+  + small {
+  width: 70px;
+}
+.preferences
+  .setting-page
+  :is(.volume-line, .design-range, .home-range)
+  > input[type="range"]:is(:active, :focus-visible)
+  + :is(output, span, small) {
+  color: var(--on-button);
+  background: var(--button);
+  border-color: transparent;
+}
+.preferences .settings-scroll,
+.viewport .preferences .settings-nav {
+  scrollbar-color: auto;
+  scrollbar-width: auto;
+}
+.preferences :is(.settings-scroll, .settings-nav)::-webkit-scrollbar {
+  width: 10px;
+}
+.preferences :is(.settings-scroll, .settings-nav)::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  background-color: color-mix(in srgb, var(--ink) 13%, transparent);
+  background-clip: padding-box;
+  border-radius: 100px;
+}
+.preferences
+  :is(.settings-scroll, .settings-nav):is(
+    :hover,
+    :focus-within
+  )::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  background-color: color-mix(in srgb, var(--ink) 24%, transparent);
+  background-clip: padding-box;
+}
+.preferences
+  :is(.settings-scroll, .settings-nav)::-webkit-scrollbar-thumb:hover {
+  border-width: 2px;
+  background-color: color-mix(in srgb, var(--ink) 43%, transparent);
+}
+@container (max-width:500px) {
+  .preferences .setting-page :is(.volume-line, .design-range, .home-range),
+  .preferences .setting-page .lyric-settings .volume-line,
+  .preferences .setting-page .background-controls .design-range {
+    grid-template-columns: minmax(86px, 0.82fr) minmax(60px, 2fr) 67px;
+    gap: 9px;
+  }
+}

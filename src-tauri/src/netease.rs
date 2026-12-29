@@ -130,6 +130,7 @@ pub async fn netease_request(
     id: Option<String>,
     query: Option<String>,
     page: Option<u32>,
+    quality: Option<u32>,
 ) -> Result<Value, String> {
     if window.label() != "main" {
         return Err("仅限主窗口".into());
@@ -149,12 +150,17 @@ pub async fn netease_request(
     {
         return Ok(json!({"signed": false}));
     }
-    let params = input(
+    let mut params = input(
         &action,
         id.as_deref().unwrap_or(""),
         query.as_deref().unwrap_or(""),
         page.unwrap_or(0),
     )?;
+    if action == "resolve" {
+        if let Some(br @ (128000 | 192000 | 320000 | 999000)) = quality {
+            params["quality"] = json!(br);
+        }
+    }
     let root = app.clone();
     let owner = profile.clone();
     let result = tauri::async_runtime::spawn_blocking(move || run(&root, &owner, params))

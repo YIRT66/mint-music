@@ -1,4 +1,5 @@
-import { createWallCache } from "./wallCache.mjs";
+import { SlidingGroup } from "./SlidingGroup";
+import { getWallCache } from "./wallCache.mjs";
 import { matches } from "./shortcuts.mjs";
 import {
   memo,
@@ -30,7 +31,7 @@ import {
   Minus,
   Plus,
 } from "lucide-react";
-import { useUI, Art, Icon, artwork } from "./ui";
+import { useUI, Art, Icon, artwork, artworkTile } from "./ui";
 import { unique } from "./core.mjs";
 import { formatTime } from "./lyrics.mjs";
 import { pinyin } from "pinyin-pro";
@@ -82,7 +83,7 @@ const Poster = memo(
         onClick={(e) => open(track, e.currentTarget)}
         onDoubleClick={(e) => start(track, "single", e.currentTarget)}
       >
-        <Art track={track} decoding="async" />
+        <Art track={track} decoding="async" tile />
         <span className="mw-number">
           {String(num + 1).padStart(2, "0")}
           {active && <AudioLines size={15} />}
@@ -354,7 +355,7 @@ const Mosaic = memo(function Mosaic({
   fold,
   visible,
 }) {
-  const { reduced, t } = useUI();
+  const { reduced, t, prefs } = useUI();
   const wall = useRef(null);
   const compact = rows.length <= 3;
   const [box, setBox] = useState({ width: innerWidth, height: innerHeight });
@@ -384,11 +385,7 @@ const Mosaic = memo(function Mosaic({
     reduced,
     fold,
   );
-  const cache = useRef(null);
-  useEffect(() => {
-    cache.current = createWallCache();
-    return () => cache.current.clear();
-  }, []);
+
   const { tiles, nearby } = useMemo(() => {
     if (compact || finite) return { tiles: [], nearby: [] };
     const out = [[], []],
@@ -399,8 +396,8 @@ const Mosaic = memo(function Mosaic({
     const top = 1.5 - area.y - (box.height * 0.47) / unit - margin,
       bottom = 1.5 - area.y + (box.height * 0.53) / unit + margin;
     const columns = Math.max(2, Math.ceil(Math.sqrt(rows.length / 9)));
-    const aheadX = (area.leadX || 0) * 3,
-      aheadY = (area.leadY || 0) * 3;
+    const aheadX = (area.leadX || 0) * 4.5,
+      aheadY = (area.leadY || 0) * 4.5;
     // 以完整拼贴块的边界为零点。左、右两组各自让出半个导航宽度，不复制跨缝海报。
     for (
       let v = Math.floor((top - 5) / 6);
@@ -446,19 +443,22 @@ const Mosaic = memo(function Mosaic({
       tiles: out,
       nearby: [...near]
         .sort((a, b) => a[1] - b[1])
-        .slice(0, 80)
+        .slice(0, Math.min(240, Math.round((prefs.wallMemory || 96) * 1.65)))
         .map(([i]) => i),
     };
-  }, [area, box, unit, rows.length, finite, compact]);
+  }, [area, box, unit, rows.length, finite, compact, prefs.wallMemory]);
   useEffect(() => {
-    const tracks = visible ? nearby.map((i) => rows[i]).filter(Boolean) : [];
-    cache.current.warm(
+    const tracks =
+      visible && prefs.preload && !navigator.connection?.saveData
+        ? nearby.map((i) => rows[i]).filter(Boolean)
+        : [];
+    getWallCache(prefs.wallMemory).warm(
       tracks.map((t) => [
-        artwork(t),
+        artworkTile(t),
         ["netease", "bilibili"].includes(t.provider),
       ]),
     );
-  }, [rows, nearby, visible]);
+  }, [rows, nearby, visible, prefs.wallMemory, prefs.preload]);
   const landed = useRef(false);
   useLayoutEffect(() => {
     if (!visible || reduced || finite || compact || landed.current) return;
@@ -853,7 +853,7 @@ export function CoverWall({ player: p, collection, go, visible, blocked }) {
             <GalleryVerticalEnd size={20} />
             {t("薄荷", "Mint")}
           </button>
-          <div className="mw-sections">
+          <SlidingGroup className="mw-sections">
             {tabs.map(([id, zh, en, I]) => (
               <button
                 key={id}
@@ -866,7 +866,7 @@ export function CoverWall({ player: p, collection, go, visible, blocked }) {
                 <span>{t(zh, en)}</span>
               </button>
             ))}
-          </div>
+          </SlidingGroup>
           <strong>
             {rows.length} <small>{t("首", "tracks")}</small>
           </strong>

@@ -319,6 +319,7 @@ function Range({ field, label, min, max, step = 1, unit = "" }) {
         aria-label={label}
         type="range"
         {...{ min, max, step, value }}
+        aria-valuetext={value + unit}
         style={{ "--played": (100 * (value - min)) / (max - min) + "%" }}
         onChange={(e) => update({ [field]: e.target.valueAsNumber })}
       />
@@ -629,86 +630,88 @@ export function DesignSettings({ track, compact = false, showLyrics }) {
           )}
         </div>
       )}
-      {gradient && (
-        <Range
-          label={t("渐变角度", "Angle")}
-          field="angle"
-          min={0}
-          max={360}
-          unit="°"
+      <div className="background-controls">
+        {gradient && (
+          <Range
+            label={t("渐变角度", "Angle")}
+            field="angle"
+            min={0}
+            max={360}
+            unit="°"
+          />
+        )}
+        {(video || (workshop && p.workshopVideo)) && (
+          <Range
+            field="videoRate"
+            label={t("视频速度", "Video speed")}
+            min={0.25}
+            max={2}
+            step={0.25}
+            unit="×"
+          />
+        )}
+        {(image || video || workshop || cover) && (
+          <>
+            <Range
+              label={t("背景浓度", "Intensity")}
+              field={image || video || workshop ? "photoStrength" : "wash"}
+              min={0}
+              max={100}
+              unit="%"
+            />
+            <Range
+              label={t("模糊程度", "Blur")}
+              field={image || video || workshop ? "photoBlur" : "blur"}
+              min={0}
+              max={45}
+              unit="px"
+            />
+          </>
+        )}
+        {(image || video || workshop) && (
+          <>
+            <Range
+              label={
+                workshop
+                  ? t("壁纸缩放", "Wallpaper zoom")
+                  : video
+                    ? t("视频缩放", "Video zoom")
+                    : t("图片缩放", "Zoom")
+              }
+              field="photoZoom"
+              min={100}
+              max={200}
+              unit="%"
+            />
+            <Range
+              label={t("水平位置", "Horizontal")}
+              field="photoX"
+              min={0}
+              max={100}
+              unit="%"
+            />
+            <Range
+              label={t("垂直位置", "Vertical")}
+              field="photoY"
+              min={0}
+              max={100}
+              unit="%"
+            />
+          </>
+        )}
+        <Choice
+          field="inkMode"
+          label={t("文字与控件", "Text and controls")}
+          values={[
+            ["auto", "自动", "Auto"],
+            ["light", "浅色", "Light"],
+            ["dark", "深色", "Dark"],
+          ]}
         />
-      )}
-      {(video || (workshop && p.workshopVideo)) && (
-        <Range
-          field="videoRate"
-          label={t("视频速度", "Video speed")}
-          min={0.25}
-          max={2}
-          step={0.25}
-          unit="×"
-        />
-      )}
-      {(image || video || workshop || cover) && (
-        <>
-          <Range
-            label={t("背景浓度", "Intensity")}
-            field={image || video || workshop ? "photoStrength" : "wash"}
-            min={0}
-            max={100}
-            unit="%"
-          />
-          <Range
-            label={t("模糊程度", "Blur")}
-            field={image || video || workshop ? "photoBlur" : "blur"}
-            min={0}
-            max={45}
-            unit="px"
-          />
-        </>
-      )}
-      {(image || video || workshop) && (
-        <>
-          <Range
-            label={
-              workshop
-                ? t("壁纸缩放", "Wallpaper zoom")
-                : video
-                  ? t("视频缩放", "Video zoom")
-                  : t("图片缩放", "Zoom")
-            }
-            field="photoZoom"
-            min={100}
-            max={200}
-            unit="%"
-          />
-          <Range
-            label={t("水平位置", "Horizontal")}
-            field="photoX"
-            min={0}
-            max={100}
-            unit="%"
-          />
-          <Range
-            label={t("垂直位置", "Vertical")}
-            field="photoY"
-            min={0}
-            max={100}
-            unit="%"
-          />
-        </>
-      )}
-      <Choice
-        field="inkMode"
-        label={t("文字与控件", "Text and controls")}
-        values={[
-          ["auto", "自动", "Auto"],
-          ["light", "浅色", "Light"],
-          ["dark", "深色", "Dark"],
-        ]}
-      />
-      {(image || cover || gradient) && (
-        <Toggle field="backMotion" label={t("背景缓慢流动", "Slow drift")} />
-      )}
+        {(image || cover || gradient) && (
+          <Toggle field="backMotion" label={t("背景缓慢流动", "Slow drift")} />
+        )}
+      </div>
       <div className="design-bottom">
         <button
           className="link"

@@ -1,3 +1,4 @@
+import { SlidingGroup } from "./SlidingGroup";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   X,
@@ -318,7 +319,7 @@ export function LyricsSettings() {
   const choice = (label, field, items) => (
     <div className="setting-line" key={field}>
       {label}
-      <div className="line-choices push">
+      <SlidingGroup className="line-choices push">
         {items.map(([value, name]) => (
           <button
             key={value}
@@ -328,7 +329,7 @@ export function LyricsSettings() {
             {name}
           </button>
         ))}
-      </div>
+      </SlidingGroup>
     </div>
   );
   const colors = (label, field) => (
@@ -394,97 +395,108 @@ export function LyricsSettings() {
           )}
         </div>
       </div>
-      {desktop ? (
-        <>
-          <Toggle
-            field="desktopLyrics"
-            label={t("显示桌面歌词", "Show desktop lyrics")}
-          />
-          {prefs.desktopLyrics && (
-            <>
-              <Toggle
-                field="lyricsLocked"
-                label={t("锁定位置并允许鼠标穿透", "Lock and click through")}
-              />
-              <Toggle
-                field="lyricsTop"
-                label={t("保持置顶", "Always on top")}
-              />
-              <div className="setting-line">
-                {t("窗口位置", "Window position")}
-                <button
-                  className="link push"
-                  onClick={() =>
-                    invoke("desktop_lyrics", {
-                      enabled: true,
-                      locked: prefs.lyricsLocked,
-                      top: prefs.lyricsTop,
-                      reset: true,
-                    }).catch((e) => setProblem(String(e)))
-                  }
-                >
-                  {t("恢复默认位置", "Reset position")}
-                </button>
-              </div>
-              {problem && <p className="error">{problem}</p>}
-            </>
-          )}
-        </>
-      ) : (
-        <p className="muted">
-          {t(
-            "在桌面版或实时预览 CMD 中打开浮窗。",
-            "Use the desktop player to open the overlay.",
-          )}
-        </p>
-      )}
-      {choice(t("歌词行数", "Lines"), "lyricsMode", [
-        ["single", t("单行", "Single")],
-        ["next", t("下一句", "Next")],
-        ["auto", t("优先译文", "Translation")],
-      ])}
-      {choice(t("对齐方式", "Alignment"), "lyricsAlign", [
-        ["left", t("居左", "Left")],
-        ["center", t("居中", "Center")],
-        ["right", t("居右", "Right")],
-      ])}
-      <Toggle field="lyricsProgress" label={t("逐字高亮", "Highlight words")} />
-      {colors(t("文字颜色", "Text color"), "lyricsColor")}
-      {prefs.lyricsProgress &&
-        colors(t("高亮颜色", "Highlight color"), "lyricsHighlight")}
-      {[
-        ["lyricsSize", t("字号", "Text size"), 20, 56, 1, "px"],
-        ["lyricsOpacity", t("不透明度", "Opacity"), 25, 100, 1, "%"],
-        ["lyricsBackdrop", t("背景深浅", "Background"), 0, 85, 1, "%"],
-        [
-          "lyricsOffset",
-          t("歌词提前量", "Timing offset"),
-          -3000,
-          3000,
-          100,
-          "ms",
-        ],
-      ].map(([key, label, min, max, step, unit]) => (
-        <label className="setting-line volume-line" key={key}>
-          {label}
-          <input
-            type="range"
-            aria-label={label}
-            min={min}
-            max={max}
-            step={step}
-            value={prefs[key]}
-            style={{
-              "--played": ((prefs[key] - min) / (max - min)) * 100 + "%",
-            }}
-            onChange={(e) => update({ [key]: Number(e.target.value) })}
-          />
-          <small>
-            {prefs[key]}
-            {unit}
-          </small>
-        </label>
-      ))}
+      <div className="prefs-block caption-layout">
+        {desktop ? (
+          <>
+            <Toggle
+              field="desktopLyrics"
+              label={t("显示桌面歌词", "Show desktop lyrics")}
+            />
+            {prefs.desktopLyrics && (
+              <>
+                <Toggle
+                  field="lyricsLocked"
+                  label={t("锁定位置并允许鼠标穿透", "Lock and click through")}
+                />
+                <Toggle
+                  field="lyricsTop"
+                  label={t("保持置顶", "Always on top")}
+                />
+                <div className="setting-line">
+                  {t("窗口位置", "Window position")}
+                  <button
+                    className="link push"
+                    onClick={() =>
+                      invoke("desktop_lyrics", {
+                        enabled: true,
+                        locked: prefs.lyricsLocked,
+                        top: prefs.lyricsTop,
+                        reset: true,
+                      }).catch((e) => setProblem(String(e)))
+                    }
+                  >
+                    {t("恢复默认位置", "Reset position")}
+                  </button>
+                </div>
+                {problem && <p className="error">{problem}</p>}
+              </>
+            )}
+          </>
+        ) : (
+          <p className="muted">
+            {t(
+              "在桌面版或实时预览 CMD 中打开浮窗。",
+              "Use the desktop player to open the overlay.",
+            )}
+          </p>
+        )}
+        {choice(t("歌词行数", "Lines"), "lyricsMode", [
+          ["single", t("单行", "Single")],
+          ["next", t("下一句", "Next")],
+          ["auto", t("优先译文", "Translation")],
+        ])}
+        {choice(t("对齐方式", "Alignment"), "lyricsAlign", [
+          ["left", t("居左", "Left")],
+          ["center", t("居中", "Center")],
+          ["right", t("居右", "Right")],
+        ])}
+      </div>
+      <div className="prefs-block caption-colors">
+        <Toggle
+          field="lyricsProgress"
+          label={t("逐字高亮", "Highlight words")}
+        />
+        {colors(t("文字颜色", "Text color"), "lyricsColor")}
+        {prefs.lyricsProgress &&
+          colors(t("高亮颜色", "Highlight color"), "lyricsHighlight")}
+      </div>
+      <div className="prefs-block caption-sliders">
+        {[
+          ["lyricsSize", t("字号", "Text size"), 20, 56, 1, "px"],
+          ["lyricsOpacity", t("不透明度", "Opacity"), 25, 100, 1, "%"],
+          ["lyricsBackdrop", t("背景深浅", "Background"), 0, 85, 1, "%"],
+          [
+            "lyricsOffset",
+            t("歌词提前量", "Timing offset"),
+            -3000,
+            3000,
+            100,
+            "ms",
+          ],
+        ].map(([key, label, min, max, step, unit]) => (
+          <label className="setting-line volume-line" key={key}>
+            {label}
+            <input
+              type="range"
+              aria-label={label}
+              min={min}
+              max={max}
+              step={step}
+              value={prefs[key]}
+              aria-valuetext={prefs[key] + unit}
+              data-centered={(min < 0 && -min === max) || undefined}
+              style={{
+                "--played": ((prefs[key] - min) / (max - min)) * 100 + "%",
+              }}
+              onChange={(e) => update({ [key]: Number(e.target.value) })}
+            />
+            <small>
+              {prefs[key]}
+              {unit}
+            </small>
+          </label>
+        ))}
+      </div>
       <button
         className="link caption-reset"
         onClick={() =>

@@ -1,4 +1,4 @@
-(key, { action, id, q, page }) => {
+(key, { action, id, q, page, quality }) => {
   if (location.origin !== "https://music.163.com" || !document.body)
     return false;
   if (Object.hasOwn(window, key)) return true;
@@ -59,6 +59,18 @@
           ),
           duration: Number(song.dt || song.duration || 0) / 1000,
           vip: song.fee === 1,
+          qualities: [
+            song.l || song.lMusic,
+            song.m || song.mMusic,
+            song.h || song.hMusic,
+            song.sq || song.sqMusic,
+          ]
+            .map((x, i) =>
+              x && (x.br || x.bitrate)
+                ? [128000, 192000, 320000, 999000][i]
+                : null,
+            )
+            .filter(Boolean),
         };
       })
       .filter((t) => t.rid && t.title);
@@ -92,7 +104,14 @@
     return d.profile?.userId || d.account?.id || null;
   };
   const service = async () => {
-    if (action === "status") return { signed: !!(await account()) };
+    if (action === "status") {
+      const d = await call("nuser/account/get");
+      return {
+        signed: !!(d.profile?.userId || d.account?.id),
+        vip:
+          typeof d.profile?.vipType === "number" ? d.profile.vipType > 0 : null,
+      };
+    }
     if (action === "recommend" && !(await account())) fail("auth");
     if (action === "discover") {
       const [rec, fresh, daily, top] = await Promise.allSettled([
@@ -186,7 +205,7 @@
     if (action === "resolve") {
       const result = await call("song/enhance/player/url", {
         ids: "[" + id + "]",
-        br: 128000,
+        br: quality || 128000,
       });
       const entry = result.data?.[0];
       if (
@@ -216,7 +235,9 @@
     const music = songs(data.result?.songs);
     if (action === "suggest")
       return { items: [...new Set(music.map((t) => t.title))].slice(0, 8) };
-    const missing = music.filter((t) => !t.cover).map((t) => t.rid);
+    const missing = music
+      .filter((t) => !t.cover || !t.qualities.length)
+      .map((t) => t.rid);
     if (missing.length) {
       // 搜索的精简专辑对象常常只带 picId。批量取一次详情，不改变搜索排名。
       const extra = await call("song/detail", {
@@ -225,7 +246,9 @@
       const byId = new Map(songs(extra?.songs).map((t) => [t.id, t]));
       for (const t of music) {
         const detail = byId.get(t.id);
-        if (detail?.cover) t.cover = detail.cover;
+        if (detail?.cover && !t.cover) t.cover = detail.cover;
+        if (detail?.qualities.length) t.qualities = detail.qualities;
+        if (detail?.vip) t.vip = true;
       }
     }
     const total = Number(data.result?.songCount);

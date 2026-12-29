@@ -1,3 +1,4 @@
+import { TrackAccess } from "./TrackAccess";
 import { RadioBackdrop } from "./RadioBackdrop";
 import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -31,6 +32,7 @@ import { sourceOf, originals } from "./core.mjs";
 import { credits, asArtist, sameAlbum } from "./catalogData.mjs";
 
 export function TrackList({
+  statuses = [],
   rows,
   playRows = rows,
   player,
@@ -86,13 +88,16 @@ export function TrackList({
               if (!e.target.closest("button")) play(track);
             }}
           >
-            <button className="song-name" onClick={() => play(track)}>
-              <div className="small-art">
-                <Art track={track} />
-                <span>{active && player.playing ? <Pause /> : <Play />}</span>
-              </div>
-              <strong>{track.title}</strong>
-            </button>
+            <div className="song-main">
+              <button className="song-name" onClick={() => play(track)}>
+                <div className="small-art">
+                  <Art track={track} />
+                  <span>{active && player.playing ? <Pause /> : <Play />}</span>
+                </div>
+                <strong>{track.title}</strong>
+              </button>
+              <TrackAccess track={track} statuses={statuses} />
+            </div>
             {people.length > 1 ? (
               <span className="artist" title={track.artist}>
                 {people.map((person, index) => (
@@ -503,7 +508,7 @@ export function Home({
   return (
     <>
       <section className="hero">
-          <RadioBackdrop />
+        <RadioBackdrop />
         <div className="hero-copy">
           <h1>{t("私人漫游", "Personal radio")}</h1>
           <div>

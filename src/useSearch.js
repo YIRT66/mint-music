@@ -8,7 +8,9 @@ function createEngine() {
     rows = [],
     songs = new Map(),
     sequence = 0;
-  const pending = new Map();
+  const pending = new Map(),
+    results = new Map();
+  let revision = 0;
   function fallback() {
     worker?.terminate();
     worker = null;
@@ -22,6 +24,8 @@ function createEngine() {
     pending.clear();
   }
   function cancel() {
+    revision++;
+    results.clear();
     for (const task of pending.values()) task.resolve([]);
     pending.clear();
   }
@@ -69,13 +73,43 @@ function createEngine() {
       }
     },
     find(term, limit = 5000, fuzzy = true) {
+      const k = JSON.stringify([
+          term.trim().normalize("NFKC").toLowerCase(),
+          limit,
+          fuzzy,
+        ]),
+        rev = revision;
+      if (results.has(k))
+        return Promise.resolve(
+          results
+            .get(k)
+            .map((id) => songs.get(id))
+            .filter(Boolean),
+        );
+      const store = (rows) => {
+        if (revision === rev && rows.length <= 800) {
+          if (results.size >= 96) results.delete(results.keys().next().value);
+          results.set(
+            k,
+            rows.map((r) => r.id),
+          );
+        }
+        return rows;
+      };
       if (!worker)
         return Promise.resolve(
-          lookup?.(term, limit, fuzzy).map((row) => songs.get(row.id)) || [],
+          store(
+            lookup?.(term, limit, fuzzy).map((row) => songs.get(row.id)) || [],
+          ),
         );
       const id = ++sequence;
       return new Promise((resolve) => {
-        pending.set(id, { resolve, term, limit, fuzzy });
+        pending.set(id, {
+          resolve: (rows) => resolve(store(rows)),
+          term,
+          limit,
+          fuzzy,
+        });
         worker.postMessage({ id, term, limit, fuzzy });
       });
     },

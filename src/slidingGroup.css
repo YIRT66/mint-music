@@ -1,0 +1,130 @@
+.sliding-group {
+  position: relative;
+  isolation: isolate;
+  --mark-fill: var(--surface);
+  --mark-round: 10px;
+  --mark-shadow: 0 1px 4px #0002, inset 0 0 0 1px #8881;
+}
+.sliding-group[data-marker]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  top: 0;
+  left: 0;
+  width: var(--mark-w);
+  height: var(--mark-h);
+  transform: translate3d(var(--mark-x), var(--mark-y), 0);
+  border-radius: var(--mark-round);
+  background: var(--mark-fill);
+  box-shadow: var(--mark-shadow);
+}
+html:not([data-motion="reduced"]) .sliding-group[data-marker="slide"]::before {
+  transition:
+    transform 0.32s cubic-bezier(0.22, 0.85, 0.23, 1),
+    width 0.3s cubic-bezier(0.22, 0.85, 0.23, 1),
+    height 0.3s ease,
+    background-color 0.22s;
+}
+.sliding-group[data-marker] > button[aria-pressed="true"] {
+  background: transparent !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+.sliding-group > button[aria-pressed] {
+  transition:
+    color 0.16s ease,
+    background-color 0.16s ease;
+}
+.sliding-group:is(.line-choices, .segments, .material-switch) {
+  --mark-fill: color-mix(in srgb, var(--surface) 94%, var(--ink));
+}
+.shell[data-material="acrylic"]
+  .sliding-group:is(.line-choices, .segments, .material-switch) {
+  --mark-fill: color-mix(in srgb, var(--ink) 16%, transparent);
+  --mark-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent),
+    0 1px 3px #0001;
+}
+.sliding-group.material-switch,
+.sliding-group.layout-switch,
+.sliding-group.mw-navigation,
+.sliding-group.bili-filter {
+  --mark-round: 99px;
+}
+.sliding-group.bili-filter {
+  --mark-fill: var(--ink);
+}
+.sliding-group.mw-navigation,
+.sliding-group.pv-camera-options {
+  --mark-fill: #f4f5f9;
+}
+.sliding-group:is(.pv-tabs, .pv-options, .mw-sections) {
+  --mark-fill: #ffffff23;
+  --mark-shadow: inset 0 0 0 1px #ffffff10, 0 1px 3px #0001;
+}
+.sliding-group.settings-nav {
+  --mark-fill: color-mix(in srgb, var(--ink) 10%, transparent);
+  --mark-shadow: none;
+  --mark-round: 12px;
+}
+.sliding-group.choices {
+  --mark-fill: var(--tint);
+  --mark-shadow: inset 0 0 0 1px var(--brand);
+  --mark-round: 14px;
+}
+.sliding-group:is(.tabs, .pv-fx-tabs, .pv-scene-groups)[data-marker]::before {
+  height: 2px;
+  transform: translate3d(
+    var(--mark-x),
+    calc(var(--mark-y) + var(--mark-h) - 2px),
+    0
+  );
+  background: white;
+  box-shadow: none;
+}
+.sliding-group.tabs[data-marker]::before {
+  background: var(--ink);
+}
+.material-details {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-top: -16px;
+  opacity: 0;
+}
+.material-details > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.material-details[data-open="true"] {
+  grid-template-rows: 1fr;
+  margin-top: 0;
+  opacity: 1;
+}
+html:not([data-motion="reduced"]) .material-details {
+  transition:
+    grid-template-rows 0.3s ease,
+    opacity 0.22s ease,
+    margin-top 0.3s ease;
+}
+@media (forced-colors: active) {
+  .sliding-group[data-marker] > button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+.sliding-group.icon-bank {
+  --mark-fill: var(--soft);
+  --mark-shadow: inset 0 0 0 1px var(--brand);
+}
+.sliding-group:is(.pv-face-list, .pv-layout-list, .folia-row) {
+  --mark-fill: #ffffff20;
+  --mark-shadow: inset 0 0 0 1px #fff8;
+  --mark-round: 11px;
+}
+.pv-settings .sliding-group.pv-options {
+  --mark-fill: #f2f4f8;
+}
+.guide .sliding-group.choices > button {
+  background: transparent;
+}

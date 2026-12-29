@@ -1,3 +1,4 @@
+import { SlidingGroup } from "./SlidingGroup";
 import { useEffect, useState, useRef, useMemo } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -656,7 +657,7 @@ export function BiliPage({
       )}
       {stage && (!url || (!error && results.length <= 1 && !busy)) ? null : (
         <>
-          <div className="bili-filter">
+          <SlidingGroup className="bili-filter">
             {term && (
               <button
                 aria-pressed={tab === "music"}
@@ -698,7 +699,7 @@ export function BiliPage({
                 <RefreshCw className={busy ? "loading" : ""} />
               </Icon>
             )}
-          </div>
+          </SlidingGroup>
           {showError && (
             <div className="bili-error">
               {error}

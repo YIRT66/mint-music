@@ -1,3 +1,4 @@
+import { SlidingGroup } from "./SlidingGroup";
 import { useEffect, useRef, useState } from "react";
 import { Check, RotateCcw } from "lucide-react";
 import { useUI } from "./ui";
@@ -168,7 +169,7 @@ export function StageEffects({ selected, choose }) {
   }
   return (
     <div className="pv-fx">
-      <div className="pv-fx-tabs">
+      <SlidingGroup className="pv-fx-tabs">
         {effects.map(([id, zh, en]) => (
           <button
             key={id}
@@ -179,7 +180,7 @@ export function StageEffects({ selected, choose }) {
             {t(zh, en)}
           </button>
         ))}
-      </div>
+      </SlidingGroup>
       <div className="pv-fx-header">
         <button
           className="pv-fx-follow"
