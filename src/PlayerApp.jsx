@@ -156,6 +156,7 @@ export function PlayerApp({ replay }) {
     [create, setCreate] = useState(null),
     [zoom, setZoom] = useState(false),
     [deleting, setDeleting] = useState(false);
+  const [homePreview, setHomePreview] = useState(null);
   const [discover, setDiscover] = useState(null),
     [radio, setRadio] = useState([]),
     [loading, setLoading] = useState(false),
@@ -170,8 +171,30 @@ export function PlayerApp({ replay }) {
     filling = useRef(null),
     statusId = useRef(0),
     reconnectCount = useRef(0),
+    statusRetry = useRef({ timer: null, attempt: 0 }),
+    homeRetry = useRef(null),
     sessionId = useRef(0);
   const owner = user?.id || "guest";
+  // 缓存仅供预览。网络恢复前不从历史快照授权播放或写入曲库。
+  useEffect(() => {
+    let active = true;
+    setHomePreview(null);
+    if (!online || owner === "guest") return;
+    Promise.all([
+      snapshot(providerKey(source, "discover")),
+      snapshot(providerKey(source, "radio")),
+    ]).then(([data, mix]) => {
+      if (active && (data || mix?.music?.length))
+        setHomePreview({ owner, source, data, radio: mix?.music || [] });
+    });
+    return () => {
+      active = false;
+    };
+  }, [online, owner, source]);
+  const preview =
+    homePreview?.owner === owner && homePreview.source === source
+      ? homePreview
+      : null;
   const notify = useCallback((msg) => {
     setToast(String(msg));
     clearTimeout(noticeTimer.current);
@@ -615,6 +638,8 @@ export function PlayerApp({ replay }) {
     else fileInput.current.click();
   }
   async function refresh(localOnly = false) {
+    const retry = statusRetry.current;
+    if (!localOnly) clearTimeout(retry.timer);
     const version = sessionId.current,
       request = ++statusId.current;
     const valid = () =>
@@ -626,12 +651,23 @@ export function PlayerApp({ replay }) {
         if (!valid()) return;
         if (!Array.isArray(result.platforms))
           throw Error(t("无法读取平台列表", "Invalid service list"));
+        retry.attempt = 0;
         rows = cloudRows.current = result.platforms;
         saveSnapshot("platforms", rows);
       } catch (e) {
         if (!valid()) return;
-        rows = rows.map((row) => ({ ...row, stale: true }));
-        notify(e.message);
+        if (!rows.length) rows = (await snapshot("platforms")) || [];
+        if (!valid()) return;
+        rows = cloudRows.current = rows.map((row) => ({ ...row, stale: true }));
+        if (!retry.attempt) notify(e.message);
+        if (e.retryable && retry.attempt < 3) {
+          retry.timer = setTimeout(
+            () => {
+              if (sessionId.current === version) refresh();
+            },
+            4000 * 3 ** retry.attempt++,
+          );
+        }
       }
     }
     const remote = rows.find((row) => row.id === "netease");
@@ -686,6 +722,8 @@ export function PlayerApp({ replay }) {
   async function restoreSession(account) {
     const id = ++sessionId.current;
     cloudRows.current = [];
+    clearTimeout(statusRetry.current.timer);
+    statusRetry.current.attempt = 0;
     setSiteState("checking");
     setAuth(false);
     setConnectionError(null);
@@ -760,22 +798,31 @@ export function PlayerApp({ replay }) {
       sessionId.current++;
       generation.current++;
       clearTimeout(noticeTimer.current);
+      clearTimeout(statusRetry.current.timer);
+      clearTimeout(homeRetry.current);
     };
   }, []);
   useEffect(() => {
     if (!connectionError?.retryable) return;
     const id = sessionId.current;
     function reconnect() {
-      if (id === sessionId.current) restoreSession();
+      if (
+        id === sessionId.current &&
+        navigator.onLine !== false &&
+        !document.hidden
+      )
+        restoreSession();
     }
-    const timer =
-      reconnectCount.current < 3
-        ? setTimeout(reconnect, 5000 * 3 ** reconnectCount.current++)
-        : null;
+    const delay = [3500, 10000, 30000, 60000][
+      Math.min(3, reconnectCount.current++)
+    ];
+    const timer = setTimeout(reconnect, delay);
     window.addEventListener("online", reconnect);
+    document.addEventListener("visibilitychange", reconnect);
     return () => {
       clearTimeout(timer);
       window.removeEventListener("online", reconnect);
+      document.removeEventListener("visibilitychange", reconnect);
     };
   }, [connectionError]);
   useEffect(() => {
@@ -822,6 +869,7 @@ export function PlayerApp({ replay }) {
     );
   }
   function retryRadio() {
+    if (online && !verified) return connect();
     if (netease && !sourceConnected && verified) {
       setSiteState("checking");
       refresh();
@@ -853,8 +901,28 @@ export function PlayerApp({ replay }) {
     setFailure("");
     showQueue(false);
   }
-  async function refreshRadio(reset = false) {
+  async function refreshRadio(reset = false, recovery = 0) {
+    clearTimeout(homeRetry.current);
     const version = ++generation.current;
+    // 双请求共用一次恢复计时，已有内容保持可见。切换账号或音源即作废。
+    let scheduled = false;
+    const recover = (error) => {
+      if (
+        !error.retryable ||
+        scheduled ||
+        recovery >= 2 ||
+        generation.current !== version
+      )
+        return;
+      scheduled = true;
+      homeRetry.current = setTimeout(
+        () => {
+          if (generation.current === version && navigator.onLine !== false)
+            refreshRadio(false, recovery + 1);
+        },
+        recovery ? 18000 : 5000,
+      );
+    };
     filling.current = null;
     setDiscoverError("");
     setFailure("");
@@ -862,13 +930,13 @@ export function PlayerApp({ replay }) {
       setDiscover(null);
       setRadio([]);
       round.current = 0;
-    } else round.current++;
+    } else if (!recovery) round.current++;
     if (!online) {
       setRadio(localRadio(localTracks, local.db, round.current));
       setLoading(false);
       return;
     }
-    if (!verified || !ready) {
+    if (!verified) {
       setLoading(false);
       return;
     }
@@ -902,7 +970,7 @@ export function PlayerApp({ replay }) {
       providerKey(source, "radio"),
       () => api(paths.recommend(source, round.current)),
       120000,
-      !reset,
+      !reset && !recovery,
     ).then(({ music }) => {
       if (generation.current !== version) return;
       const next = freshBatch(music || [], reset ? [] : radio);
@@ -920,11 +988,13 @@ export function PlayerApp({ replay }) {
     // 榜单独立刷新，网络慢时不阻塞漫游，也不覆盖歌曲的错误信息。
     a.catch((e) => {
       if (generation.current === version) setDiscoverError(e.message);
+      recover(e);
     });
     try {
       await b;
     } catch (error) {
       if (generation.current === version) setFailure(error.message);
+      recover(error);
     } finally {
       if (generation.current === version) {
         playAfterCheck.current = null;
@@ -937,8 +1007,7 @@ export function PlayerApp({ replay }) {
   }, [
     source,
     verified,
-    ready,
-    localTracks,
+    online ? null : localTracks,
     owner,
     sourceConnected,
     selectedStatus?.localSite,
@@ -985,11 +1054,7 @@ export function PlayerApp({ replay }) {
     return filling.current;
   }
   function playRadio() {
-    if (
-      netease &&
-      verified &&
-      (checking || !ready || (loading && !radio.length))
-    ) {
+    if (online && verified && (checking || (loading && !radio.length))) {
       playAfterCheck.current = source;
       return;
     }
@@ -998,7 +1063,7 @@ export function PlayerApp({ replay }) {
       retryRadio();
       return;
     }
-    if (!ready && online) {
+    if (!verified && online) {
       connect();
       return;
     }
@@ -1294,9 +1359,11 @@ export function PlayerApp({ replay }) {
             renderTracks,
             openList,
             go,
-            ready,
             loading,
           }}
+          preview={preview}
+          reconnecting={connecting}
+          verified={verified}
           refresh={retryRadio}
           pending={connecting || !!connectionError || !!user}
           problem={failure || discoverError}

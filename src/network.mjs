@@ -4,6 +4,7 @@ const safeReads = new Set([
   "/v1/legal/status",
   "/v1/mobile/platforms",
   "/v1/library",
+  "/v1/mobile/music/library",
   "/v1/mobile/music/search",
   "/v1/mobile/music/playlists",
   "/v1/mobile/music/recommend",
@@ -11,7 +12,7 @@ const safeReads = new Set([
 ]);
 const gateway = new Set([408, 502, 503, 504, 520, 521, 522, 523, 524]);
 const transientMessage =
-  /超时|未响应|连接失败|连接中断|网络异常|服务暂不可用|接口暂不可用|timeout|timed out|fetch failed|ECONNRESET|bad gateway|service unavailable/i;
+  /超时|未响应|无响应|没有响应|连接失败|连接中断|连接被重置|网关错误|网关异常|网络异常|upstream (?:error|connect)|gateway timeout|服务暂不可用|接口暂不可用|timeout|timed out|fetch failed|ECONNRESET|bad gateway|service unavailable/i;
 const permanentMessage =
   /权限|授权|版权|会员|登录|付费|试听|不可播放|无效|不支持|已下架|过于频繁|已切换/;
 
@@ -22,6 +23,10 @@ export function requestLimits(path, method) {
   if (method === "POST" && route === resolvePath) return [14000, 23000];
   if (method === "POST" && route === "/v1/mobile/music/lyrics")
     return [12000, 18000];
+  if (method === "POST" && route === "/v1/mobile/music/playlist")
+    return [14000, 23000];
+  if (method === "GET" && route === "/v1/mobile/music/suggest")
+    return [2300, 3600];
   if (method === "GET" && safeReads.has(route)) {
     if (route === "/v1/auth/me" || route === "/v1/legal/status")
       return [7000, 11000];
@@ -74,8 +79,12 @@ export function responseError(
       status === 524
     )
       text = resolving ? "获取播放地址超时" : "服务器响应超时";
+    else if (failure === "connect")
+      text = "未能建立服务器连接，请检查网络或代理设置";
     else if (failure === "network") text = "无法连接薄荷音乐服务器，请检查网络";
     else if (failure === "interrupted") text = "接收数据时连接中断";
+    else if (status === 502 && failure === "invalid")
+      text = "网关暂时无法连接上游服务";
     else if (gateway.has(status))
       text = resolving ? "播放服务暂时不可用" : "服务暂时不可用";
     else if (ok && failure === "invalid" && resolving)
@@ -86,11 +95,20 @@ export function responseError(
   }
   const retryable =
     !permanentMessage.test(detail) &&
-    ((!status && ["timeout", "network", "interrupted"].includes(failure)) ||
+    ((!status &&
+      ["timeout", "connect", "network", "interrupted"].includes(failure)) ||
       (ok && (!detail || transientMessage.test(detail))) ||
       (gateway.has(status) && (!detail || transientMessage.test(detail))) ||
       (status === 500 && transientMessage.test(detail)));
   return Object.assign(new Error(text), { status, retryable, failure });
+}
+
+export function transportEvent(error) {
+  if (error?.name === "AbortError" || !error?.retryable) return;
+  if (error.failure === "timeout" || [408, 504, 524].includes(error.status))
+    return "net_timeout";
+  if (!error.status) return "net_connect";
+  if (gateway.has(error.status)) return "net_gateway";
 }
 
 export function waitForRetry(ms, signal) {

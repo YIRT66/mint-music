@@ -11,6 +11,7 @@ import {
   requestLimits,
   resolvePath,
   responseError,
+  transportEvent,
   waitForRetry,
 } from "./network.mjs";
 
@@ -36,7 +37,7 @@ export async function clearSession() {
   else sessionStorage.removeItem("mint.session");
 }
 
-async function send(path, method, body, timeoutMs, signal) {
+async function send(path, method, body, timeoutMs, signal, fallback = false) {
   signal?.throwIfAborted();
   if (desktop) {
     const requestId = signal ? crypto.randomUUID() : null;
@@ -49,6 +50,7 @@ async function send(path, method, body, timeoutMs, signal) {
         method,
         body: body ?? null,
         timeoutMs,
+        fallback,
         requestId,
       });
     } catch (e) {
@@ -98,6 +100,9 @@ export async function api(
 ) {
   const version = sessionVersion;
   const limits = requestLimits(path, method);
+  let recovery = false;
+  const record = (detail) =>
+    window.dispatchEvent(new CustomEvent("mint-network", { detail }));
   const auth = /^\/v1\/auth\/(login|register)$/.test(path);
   for (let attempt = 0; attempt < limits.length; attempt++) {
     if (attempt) await waitForRetry(250 + Math.random() * 200, signal);
@@ -105,7 +110,7 @@ export async function api(
     const local = usesLocalNetease() && neteaseRoute(path, body, method);
     const reply = local
       ? await localRequest(local, signal)
-      : await send(path, method, body, limits[attempt], signal);
+      : await send(path, method, body, limits[attempt], signal, recovery);
     signal?.throwIfAborted();
     if (version !== sessionVersion) throw Error("账号已切换");
     const error = responseError(reply, path === resolvePath, desktop);
@@ -127,9 +132,15 @@ export async function api(
         )
           window.dispatchEvent(new CustomEvent("mint-session-expired"));
       }
-      if (error.retryable && attempt + 1 < limits.length) continue;
+      const event = !local && transportEvent(error);
+      if (event) record(event);
+      if (error.retryable && attempt + 1 < limits.length) {
+        recovery = !!event;
+        continue;
+      }
       throw error;
     }
+    if (recovery) record("net_recovered");
     if (auth) {
       if (!reply.data.user?.id || (!desktop && !reply.data.token))
         throw Error("服务器返回的登录信息不完整，请重新登录");

@@ -485,23 +485,29 @@ export function Home({
   renderTracks,
   openList,
   go,
-  ready,
   login,
   loading,
   pending,
   problem,
   homeRows,
+  preview,
+  reconnecting,
+  verified,
 }) {
   const { t, prefs, sourceLabel } = useUI();
   const playing =
     player.radio && player.playing && sourceOf(player.current) === prefs.source;
+  const cachedList = !discover && preview?.data;
+  const cachedRadio = !radio.length && !!preview?.radio?.length;
+  const catalog = discover || cachedList;
+  const previewOnly = online && !verified;
   const picks = online
-    ? discover?.playlists?.length
-      ? discover.playlists.slice(0, 6)
-      : radio.slice(0, 6)
+    ? catalog?.playlists?.length
+      ? catalog.playlists.slice(0, 6)
+      : (cachedRadio ? preview.radio : radio).slice(0, 6)
     : radio.slice(0, 6);
   const trending = online
-    ? [...(discover?.charts || []), ...(discover?.stations || [])].filter(
+    ? [...(catalog?.charts || []), ...(catalog?.stations || [])].filter(
         (x) => x.music?.length || x.id,
       )
     : [];
@@ -536,7 +542,20 @@ export function Home({
           <ArrowUpRight />
         </button>
       </section>
-      {online && !ready && pending ? null : online && !ready ? (
+      {previewOnly && pending && !picks.length && !trending.length ? (
+        <div className="empty" role="status">
+          {reconnecting ? (
+            <>
+              <LoaderCircle className="loading" />
+              {t("正在连接音乐服务…", "Connecting to music services…")}
+            </>
+          ) : (
+            <button className="secondary" onClick={() => go("local")}>
+              {t("打开本地音乐", "Open local music")}
+            </button>
+          )}
+        </div>
+      ) : previewOnly && !pending ? (
         <div className="empty">
           <p>
             {t("登录后即可使用", "Sign in for ")}
@@ -548,6 +567,11 @@ export function Home({
         </div>
       ) : (
         <>
+          {(cachedList || (cachedRadio && !catalog?.playlists?.length)) && (
+            <p className="home-cache-note" role="status">
+              {t("上次加载的内容", "Showing saved results")}
+            </p>
+          )}
           {problem && (
             <div className="failure">
               {problem}
@@ -565,7 +589,7 @@ export function Home({
             <>
               <div className="section-title">
                 <h2>
-                  {online && discover?.playlists?.length
+                  {online && catalog?.playlists?.length
                     ? t("精选歌单", "Featured playlists")
                     : t("为你推荐", "Made for you")}
                 </h2>
@@ -579,9 +603,12 @@ export function Home({
               <Albums
                 items={picks}
                 open={
-                  online && discover?.playlists?.length
-                    ? openList
-                    : (item) => player.play(item, radio)
+                  previewOnly
+                    ? login
+                    : online && catalog?.playlists?.length
+                      ? openList
+                      : (item) =>
+                          player.play(item, cachedRadio ? preview.radio : radio)
                 }
               />
             </>
@@ -596,7 +623,7 @@ export function Home({
                   <button
                     key={item.id || item.name}
                     className="chart"
-                    onClick={() => openList(item)}
+                    onClick={() => (previewOnly ? login() : openList(item))}
                   >
                     <Art track={item} />
                     <div className="chart-copy">

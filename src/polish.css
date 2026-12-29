@@ -542,3 +542,9 @@
 html[data-motion="reduced"] .preferences .setting-page {
   animation: none;
 }
+
+.home-cache-note {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}

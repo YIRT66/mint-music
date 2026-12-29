@@ -79,7 +79,7 @@ pub async fn diagnostics(
         match event.as_deref() {
             Some(
                 s @ ("plugin" | "script" | "promise" | "render" | "stall" | "resume" | "audio"
-                | "source" | "frame"),
+                | "source" | "frame" | "net_connect" | "net_timeout" | "net_gateway" | "net_recovered"),
             ) => log(s),
             _ => return Err("未知事件".into()),
         }

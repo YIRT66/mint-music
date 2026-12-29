@@ -15,6 +15,10 @@ export const descriptions = {
   audio: ["音频输出异常", "Audio output error"],
   resume: ["缓冲后恢复播放", "Playback resumed"],
   source: ["音源解析失败", "Stream resolution failed"],
+  net_connect: ["服务器连接未建立", "Server connection failed"],
+  net_timeout: ["接口等待超时", "API request timed out"],
+  net_gateway: ["网关或上游服务异常", "Gateway or upstream error"],
+  net_recovered: ["重试后连接恢复", "Request recovered on retry"],
   frame: ["界面长帧", "Long frame"],
   output_exit: ["音频进程异常退出", "Audio process exited"],
 };
@@ -42,6 +46,8 @@ export function startDiagnostics() {
     if (e.reason?.name !== "AbortError") report("promise");
   };
   const output = () => report("audio");
+  const network = (e) => report(e.detail);
+  window.addEventListener("mint-network", network);
   window.addEventListener("error", error);
   window.addEventListener("unhandledrejection", rejection);
   window.addEventListener("mint-output-error", output);
@@ -61,6 +67,7 @@ export function startDiagnostics() {
   }
   return () => {
     observer?.disconnect();
+    window.removeEventListener("mint-network", network);
     window.removeEventListener("error", error);
     window.removeEventListener("unhandledrejection", rejection);
     window.removeEventListener("mint-output-error", output);

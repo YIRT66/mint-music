@@ -351,6 +351,7 @@ export function usePlayer({
           release = focusPlayback(selected);
           streamTrack.current = selected;
         }
+        let receivedStream = false;
         try {
           const url = stream
             ? stream.audios?.[n] || stream.audio
@@ -358,6 +359,7 @@ export function usePlayer({
           if (version !== seq.current) return;
           if (!url) throw Error(t("没有可用的播放地址", "No playable stream"));
           audio.src = url;
+          receivedStream = true;
           audio.currentTime =
             startAt ||
             (bili && track.startAt < track.duration ? track.startAt : 0) ||
@@ -385,7 +387,9 @@ export function usePlayer({
           audio.load();
           if (!local) invalidateStream(selected);
           if (candidate) continue;
-          if (!bili && e.status >= 400 && e.status < 500) throw e;
+          // 解析接口已负责瞬时故障重试。仅在拿到流之后播放失败时刷新地址。
+          if (!bili && (!receivedStream || (e.status >= 400 && e.status < 500)))
+            throw e;
           if (local || n || (bili && !stream.audios?.[1]))
             throw e instanceof DOMException
               ? Error(

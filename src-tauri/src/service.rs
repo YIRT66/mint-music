@@ -9,6 +9,7 @@ use windows_sys::Win32::{Foundation::LocalFree, Security::Cryptography::*};
 
 pub struct Service {
     pub(crate) http: reqwest::Client,
+    api_http: reqwest::Client,
     origin: String,
     token: Mutex<String>,
     profile: Mutex<Option<String>>,
@@ -137,16 +138,20 @@ impl Service {
         if url.scheme() != "https" && url.host_str() != Some("127.0.0.1") {
             return Err("服务器需要 HTTPS".into());
         }
-        let http = reqwest::Client::builder()
+        let transport = || reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .pool_idle_timeout(Duration::from_secs(90))
             .pool_max_idle_per_host(6)
             .tcp_keepalive(Duration::from_secs(30))
             .connect_timeout(Duration::from_secs(9))
-            .timeout(Duration::from_secs(40))
-            .build()?;
+            .timeout(Duration::from_secs(40));
+        // API 允许协商 HTTP/2。旧协议连接池用于媒体和连接中断后的第二次尝试。
+        let api_http = transport().http2_keep_alive_interval(Duration::from_secs(25))
+            .http2_keep_alive_timeout(Duration::from_secs(8)).build()?;
+        let http = transport().http1_only().build()?;
         Ok(Self {
             http,
+            api_http,
             origin,
             token: Mutex::new(token),
             profile: Mutex::new(None),
@@ -218,7 +223,9 @@ fn decode_body(bytes: &[u8]) -> Option<Value> {
 }
 
 fn transport_failure(status: u16, error: reqwest::Error) -> Value {
-    let failure = if error.is_timeout() {
+    let failure = if error.is_connect() && status == 0 {
+        "connect"
+    } else if error.is_timeout() {
         "timeout"
     } else if status == 0 {
         "network"
@@ -298,6 +305,7 @@ pub async fn request(
     body: Option<Value>,
     timeout_ms: Option<u64>,
     request_id: Option<String>,
+    fallback: Option<bool>,
 ) -> Result<Value, String> {
     if window.label() != "main"
         || !route_allowed(&path)
@@ -307,7 +315,8 @@ pub async fn request(
     }
     let auth = matches!(path.as_str(), "/v1/auth/login" | "/v1/auth/register");
     let token = service.token.lock().unwrap().clone();
-    let mut req = service.http.request(
+    let client = if fallback.unwrap_or(false) { &service.http } else { &service.api_http };
+    let mut req = client.request(
         method.parse().map_err(|_| "请求方法无效")?,
         format!("{}{}", service.origin, path),
     );
