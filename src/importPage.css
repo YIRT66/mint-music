@@ -1,0 +1,197 @@
+.import-page.settings {
+  --import-tint: color-mix(in srgb, var(--ink) 5%, transparent);
+  --import-fine: color-mix(in srgb, var(--ink) 10%, transparent);
+  --import-copy: color-mix(in srgb, var(--ink) 70%, transparent);
+}
+.settings.import-page > .tabs {
+  margin-bottom: 16px;
+}
+.settings.import-page > .setting-line {
+  gap: 8px;
+  min-height: 48px;
+  padding-block: 4px;
+  border-bottom: 0;
+}
+.settings.import-page > .setting-line h2 {
+  font-size: 17px;
+  line-height: 1.4;
+}
+.settings.import-page .picker.option-picker,
+.settings.import-page > .segments {
+  background: var(--import-tint);
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 4%, transparent);
+}
+.settings.import-page > .segments {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 16px 0 6px;
+  padding: 4px;
+  gap: 4px;
+}
+.settings.import-page > .segments button {
+  min-width: 0;
+  min-height: 36px;
+  line-height: 1.35;
+  padding: 5px 4px;
+  color: var(--import-copy);
+}
+.settings.import-page > .segments button[aria-pressed="true"] {
+  color: var(--ink);
+}
+.settings.import-page .import-mode {
+  width: 100%;
+  text-align: left;
+  padding: 12px 4px;
+  margin-bottom: 5px;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.import-page .import-mode::after {
+  content: "";
+  flex: none;
+  margin-left: auto;
+  width: 36px;
+  height: 22px;
+  border-radius: 30px;
+  background:
+    radial-gradient(circle at 11px 50%, var(--import-thumb, #fff) 8px, transparent 8.8px) 0
+      0/100% 100% no-repeat,
+    color-mix(in srgb, var(--ink) 24%, transparent);
+  transition:
+    background-position 0.2s ease,
+    background-color 0.2s ease;
+}
+.import-page .import-mode[aria-pressed="true"]::after {
+  --import-thumb: var(--surface);
+  background-position: 14px 0;
+  background-color: var(--ink);
+}
+.import-page .import-mode[aria-pressed="true"] svg {
+  color: #ef536a;
+}
+.import-selection {
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+  box-shadow: inset 0 0 0 1px var(--import-fine);
+  padding: 0 5px 5px;
+}
+.import-selection .import-toolbar {
+  margin: 0 7px 4px;
+  width: calc(100% - 14px);
+  gap: 12px;
+  min-height: 60px;
+  padding: 9px 5px;
+  background: transparent;
+  border-bottom: 1px solid var(--import-fine);
+}
+.import-selection .import-toolbar::before {
+  content: "";
+  position: absolute;
+  inset: 0 -11px;
+  z-index: -1;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--bg) 94%, var(--ink));
+  border-radius: 17px 17px 0 0;
+}
+.shell[data-material="acrylic"] .import-selection .import-toolbar::before {
+  background: color-mix(in srgb, var(--surface) 24%, transparent);
+  backdrop-filter: blur(24px) saturate(115%);
+}
+.import-selection .import-toolbar .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  min-height: 36px;
+  padding: 0;
+}
+.import-toolbar .import-total,
+.import-progress {
+  color: var(--import-copy);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.import-toolbar .import-progress {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.import-progress span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.import-selection .import-toolbar :is(.primary, .secondary) {
+  flex: none;
+  min-height: 36px;
+  padding: 0 17px;
+  font-size: 14px;
+  gap: 7px;
+}
+.import-selection .sheet-row {
+  padding: 9px 12px;
+  gap: 13px;
+  scroll-margin-block: 68px 10px;
+}
+.import-selection .sheet-row:hover:not(:disabled) {
+  background: var(--import-tint);
+}
+.import-selection .sheet-row .art {
+  width: 44px;
+}
+.import-selection .import-meta {
+  min-width: 0;
+  line-height: 1.45;
+  font-size: 15px;
+  font-weight: 550;
+}
+.import-selection .import-meta > * {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.import-selection .import-meta small {
+  margin-top: 2px;
+  color: var(--import-copy);
+  font-weight: 400;
+}
+.import-selection .import-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 36%, transparent);
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  transition:
+    background 0.18s,
+    border-color 0.18s;
+}
+.import-selection .import-check[data-selected="true"] {
+  background: var(--button);
+  color: var(--on-button);
+  border-color: transparent;
+}
+.import-selection .import-check > span {
+  width: 10px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+@media (max-width: 970px) {
+  .import-selection .import-toolbar {
+    gap: 8px;
+  }
+  .import-selection .import-toolbar :is(.primary, .secondary) {
+    padding-inline: 12px;
+  }
+  .settings.import-page > .segments button {
+    font-size: 13px;
+  }
+}

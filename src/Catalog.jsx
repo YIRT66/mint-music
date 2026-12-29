@@ -12,6 +12,7 @@ import {
 import { Art, useUI } from "./ui";
 import { Albums } from "./Library";
 import { cached, searchPage } from "./cache";
+import { bodianRequiresVip } from "./entitlements.mjs";
 import { desktop } from "./platform";
 import { sourceOf, clean, load, save } from "./core.mjs";
 import {
@@ -75,7 +76,12 @@ function normalize(row, provider) {
     duration: ne
       ? Math.round((row.dt || row.duration || 0) / 1000)
       : +row.duration || 0,
-    vip: ne ? row.fee === 1 : row.payInfo?.feeType?.vip === "1",
+    ...(ne
+      ? { vip: row.fee === 1 }
+      : {
+          vip: [true, 1, "1"].includes(row.payInfo?.feeType?.vip),
+          requiresVip: bodianRequiresVip(row),
+        }),
     freeSign: row.freeSign || row.fsig || "",
   };
 }

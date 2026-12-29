@@ -1,5 +1,5 @@
 import { wallStats, resetWallCache } from "./wallCache.mjs";
-import { isVip } from "./entitlements.mjs";
+import { shouldSkipAudioCache } from "./entitlements.mjs";
 import { sessionMedia } from "./sessionMedia.mjs";
 import { usesLocalNetease } from "./netease";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
@@ -338,7 +338,7 @@ export async function playable(track, force = false, signal) {
   if (
     desktop &&
     audioEnabled &&
-    !isVip(track) &&
+    !shouldSkipAudioCache(track) &&
     !track.quality &&
     !(sourceOf(track) === "netease" && usesLocalNetease())
   ) {
@@ -358,7 +358,7 @@ export function storeAudio(track) {
     !desktop ||
     !audioEnabled ||
     (sourceOf(track) === "netease" && usesLocalNetease()) ||
-    isVip(track) ||
+    shouldSkipAudioCache(track) ||
     track.quality ||
     ["local", "bilibili"].includes(sourceOf(track))
   )
@@ -384,7 +384,7 @@ export function warmTrack(track, audio = true) {
     return;
   const stamp = epoch;
   lyricText(track).catch(() => {});
-  if (audio && audioEnabled && !isVip(track))
+  if (audio && audioEnabled && !shouldSkipAudioCache(track))
     return playable(track)
       .then(() => {
         if (epoch === stamp && !priority) return storeAudio(track);

@@ -411,8 +411,7 @@ html.mini-window #root {
   position: sticky;
   top: 0;
   z-index: 2;
-  background: var(--bg);
-  padding: 11px 0 17px;
+  isolation: isolate;
 }
 .import-toolbar .push {
   max-width: 58%;

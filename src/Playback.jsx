@@ -117,11 +117,11 @@ export function Bar({
           <ChevronUp />
         </button>
         <div className="details">
-          <button className="now-title" onClick={showLyrics}>
+          <button className="now-title" title={current.title} onClick={showLyrics}>
             {current.title}
           </button>
           <button
-            className="now-artist"
+            className="now-artist" title={current.artist}
             disabled={!current.artist || !current.id}
             onClick={() => openArtist(current)}
           >
@@ -229,6 +229,7 @@ export function Bar({
 }
 export function Lyrics({
   enterStage,
+  onOpenDesign,
   player: p,
   close,
   lyricsData,
@@ -388,7 +389,7 @@ export function Lyrics({
           <Icon label={t("舞台模式", "Stage mode")} onClick={enterStage}>
             <Orbit />
           </Icon>
-          <DesignButton track={current} />
+          <DesignButton track={current} onOpen={onOpenDesign} />
           <Icon
             label={
               fullscreen
@@ -414,8 +415,8 @@ export function Lyrics({
           ) : (
             <Art track={current} />
           )}
-          <h1>{current.title}</h1>
-          <button className="sleeve-artist" onClick={() => openArtist(current)}>
+          <h1 title={current.title}>{current.title}</h1>
+          <button className="sleeve-artist" title={current.artist} onClick={() => openArtist(current)}>
             {current.artist}
           </button>
         </div>

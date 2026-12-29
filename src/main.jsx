@@ -22,6 +22,7 @@ import "./guideExtras.css";
 import "./polish.css";
 import "./settingsLayout.css";
 import "./platformDesign.css";
+import "./playerPanels.css";
 import { MiniPlayer } from "./MiniPlayer";
 import { normalizeDesign, designDefaults } from "./PlayerDesign";
 

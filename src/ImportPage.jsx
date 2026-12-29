@@ -1,3 +1,4 @@
+import "./importPage.css";
 import { SlidingGroup } from "./SlidingGroup";
 import { useState, useRef, useEffect } from "react";
 import {
@@ -399,47 +400,105 @@ export function ImportPage({
                   )}
                 </button>
               )}
-              <div className="import-toolbar">
-                <button
-                  className="link"
-                  disabled={busy || !list.length}
-                  onClick={() =>
-                    selected.length === list.length
-                      ? setPicked(new Set())
-                      : choose(scope)
-                  }
+              {!!list.length && (
+                <div
+                  role="group"
+                  className="import-selection"
+                  aria-label={t("选择歌单", "Select playlists")}
                 >
-                  {selected.length === list.length
-                    ? t("取消全选", "Deselect all")
-                    : t("全选", "Select all")}{" "}
-                  · {selected.length} / {list.length}
-                </button>
-                {busy ? (
-                  <>
-                    <span className="push">
-                      {progress.name} · {progress.n} / {progress.max}
-                    </span>
+                  <div className="import-toolbar">
                     <button
-                      className="secondary"
+                      className="link"
+                      disabled={busy}
+                      onClick={() =>
+                        selected.length === list.length
+                          ? setPicked(new Set())
+                          : setPicked(
+                              new Set(list.map((item) => String(item.id))),
+                            )
+                      }
+                    >
+                      <i
+                        className="import-check"
+                        aria-hidden="true"
+                        data-selected={selected.length > 0}
+                      >
+                        {selected.length === list.length ? (
+                          <Check size={14} />
+                        ) : selected.length ? (
+                          <span />
+                        ) : null}
+                      </i>
+                      {selected.length === list.length
+                        ? t("取消全选", "Deselect all")
+                        : t("全选", "Select all")}
+                    </button>
+                    <span className="import-total" aria-live="polite">
+                      {selected.length} / {list.length}
+                    </span>
+                    {busy ? (
+                      <>
+                        <span className="push import-progress" role="status">
+                          <span title={progress.name}>{progress.name}</span>
+                          {progress.n} / {progress.max}
+                        </span>
+                        <button
+                          className="secondary"
+                          onClick={() => {
+                            version.current++;
+                            setProgress(null);
+                          }}
+                        >
+                          {t("取消", "Cancel")}
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        className="primary push"
+                        disabled={!selected.length || !cloud.ready}
+                        onClick={start}
+                      >
+                        <ArrowDownToLine size={16} />
+                        {t("开始导入", "Import selected")}
+                      </button>
+                    )}
+                  </div>
+                  {list.map((s) => (
+                    <button
+                      role="checkbox"
+                      aria-checked={picked.has(String(s.id))}
+                      key={s.id}
+                      className="sheet-row"
+                      disabled={busy}
                       onClick={() => {
-                        version.current++;
-                        setProgress(null);
+                        const ids = new Set(picked),
+                          k = String(s.id);
+                        if (ids.has(k)) ids.delete(k);
+                        else ids.add(k);
+                        setPicked(ids);
                       }}
                     >
-                      {t("取消", "Cancel")}
+                      <Art track={s} />
+                      <span className="import-meta">
+                        <span title={s.name}>{s.name}</span>
+                        <small>
+                          {categories.find(([key]) => key === s.kind)?.[1]}
+                          {s.count != null
+                            ? " · " + s.count + t(" 首", " tracks")
+                            : ""}
+                        </small>
+                      </span>
+                      <i
+                        className="push import-check"
+                        aria-hidden="true"
+                        data-selected={picked.has(String(s.id))}
+                      >
+                        {picked.has(String(s.id)) && <Check size={15} />}
+                      </i>
                     </button>
-                  </>
-                ) : (
-                  <button
-                    className="primary push"
-                    disabled={!selected.length || !cloud.ready}
-                    onClick={start}
-                  >
-                    <ArrowDownToLine size={16} />
-                    {t("开始导入", "Import selected")}
-                  </button>
-                )}
-              </div>
+                  ))}
+                </div>
+              )}
               {!list.length && !error && (
                 <p className="muted">
                   {scope === "liked" && sheets.length ? (
@@ -464,36 +523,6 @@ export function ImportPage({
                   )}
                 </p>
               )}
-              {list.map((s) => (
-                <button
-                  role="checkbox"
-                  aria-checked={picked.has(String(s.id))}
-                  key={s.id}
-                  className="sheet-row"
-                  disabled={busy}
-                  onClick={() => {
-                    const ids = new Set(picked),
-                      k = String(s.id);
-                    if (ids.has(k)) ids.delete(k);
-                    else ids.add(k);
-                    setPicked(ids);
-                  }}
-                >
-                  <Art track={s} />
-                  <span>
-                    {s.name}
-                    <small>
-                      {categories.find(([key]) => key === s.kind)?.[1]}
-                      {s.count != null
-                        ? " · " + s.count + t(" 首", " tracks")
-                        : ""}
-                    </small>
-                  </span>
-                  <i className="push">
-                    {picked.has(String(s.id)) && <Check size={15} />}
-                  </i>
-                </button>
-              ))}
               {warnings.map((v, i) => (
                 <p key={i} className="muted">
                   {v}

@@ -22,11 +22,13 @@
 
 ## 2.3.8
 
-**网络修复版** · [下载安装版](https://github.com/YIRT66/mint-music/releases/download/v2.3.8/MintMusic-Setup-2.3.8-x64-NetworkFix.exe) · [下载免安装版](https://github.com/YIRT66/mint-music/releases/download/v2.3.8/MintMusic-Portable-2.3.8-x64-NetworkFix.zip)
+**界面修复版** · [下载安装版](https://github.com/YIRT66/mint-music/releases/download/v2.3.8/MintMusic-Setup-2.3.8-x64-UIFix.exe) · [下载免安装版](https://github.com/YIRT66/mint-music/releases/download/v2.3.8/MintMusic-Portable-2.3.8-x64-UIFix.zip) · [SHA-256 校验值](https://github.com/YIRT66/mint-music/releases/download/v2.3.8/SHA256SUMS-UIFix.txt)
 
-账号验证完成后，发现页和云端曲库分别加载。连接中断时，首页可以显示当前账号上次保存的内容。客户端优先协商 HTTP/2，临时网络故障时可通过独立的 HTTP/1.1 连接重试。修复了点歌失败时重复解析播放地址的问题，连接失败、等待超时和网关错误可在运行日志中查看。
+打开播放背景面板时，封面、黑胶、歌名和歌词会一起让出空间。面板可以独立滚动，按 Esc 可关闭。导入歌单页统一了亚克力与黑白主题下的操作栏和选中状态，重新全选时保留导入偏好。
 
-网络修复版仍显示 2.3.8。已安装原版的用户请手动选择带 `NetworkFix` 的文件，更新检测不会提示同版本安装。原始版本仍可从 [v2.3.8 发布页](https://github.com/YIRT66/mint-music/releases/tag/v2.3.8) 获取。
+波点音乐仅在平台明确标注整曲需要会员时显示 VIP。旧曲库中含义不明确的标记不再触发跨平台切换，播放权限仍由平台确认。
+
+本次包含此前的网络修复，版本号沿用 2.3.8。已安装同版本的用户请从托盘退出后手动安装带 `UIFix` 的文件。旧版与各次修复说明见 [v2.3.8 发布页](https://github.com/YIRT66/mint-music/releases/tag/v2.3.8)。
 
 在「设置 → 账号与音源」查看各平台的连接状态和会员标记，切换音源、导入喜欢的歌曲或打开平台歌单。平台返回多档音质时，可以从歌曲菜单选择。会员优先播放只匹配歌名、歌手和时长相符的版本，播放权限由平台确认。
 

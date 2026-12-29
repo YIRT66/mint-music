@@ -94,7 +94,7 @@ export function TrackList({
                   <Art track={track} />
                   <span>{active && player.playing ? <Pause /> : <Play />}</span>
                 </div>
-                <strong>{track.title}</strong>
+                <strong title={track.title}>{track.title}</strong>
               </button>
               <TrackAccess track={track} statuses={statuses} />
             </div>
@@ -219,7 +219,8 @@ export function TrackActions({
       if (!node.contains(e.target)) dismiss.current();
     }
     function scroll(e) {
-      if (!node.contains(e.target)) dismiss.current();
+      // 同步歌词会自行滚动，只有锚点所在的容器滚动时才关闭菜单。
+      if (e.target === document || e.target.contains?.(anchor)) dismiss.current();
     }
     place();
     node.focus({ preventScroll: true });

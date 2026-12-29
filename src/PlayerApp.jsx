@@ -1981,6 +1981,7 @@ export function PlayerApp({ replay }) {
       ) : (
         lyrics && (
           <Lyrics
+            onOpenDesign={() => showQueue(false)}
             enterStage={() => enterLyricStage("pv")}
             player={barPlayer}
             openArtist={openArtist}

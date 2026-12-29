@@ -11,14 +11,48 @@ export function membership(row) {
       : "no"
     : "unknown";
 }
-export function isVip(track) {
+const enabled = (value) => [true, 1, "1"].includes(value);
+const isBodian = (track) =>
+  sourceOf(track) === "bodian" || (!track?.provider && /^bd-/.test(track?.id));
+
+// 波点的 feeType.vip 也出现在普通曲目中。旧接口只保留了这一位，
+// 不足以推断整首歌需要会员，也不能据此自动切换播放平台。
+export function bodianRequiresVip(track) {
+  const pay = track?.payInfo;
+  if (enabled(pay?.limitfree)) return false;
+  const required =
+    track?.requiresVip ?? track?.vipOnly ?? pay?.requiresVip ?? pay?.vipOnly;
+  if (required == null) return undefined;
+  return enabled(required);
+}
+
+function legacyFlag(track) {
   return (
-    [true, 1, "1"].includes(track?.vip) ||
+    enabled(track?.vip) ||
     track?.fee === 1 ||
     track?.privilege?.fee === 1 ||
     track?.isVip === true
   );
 }
+export function isVip(track) {
+  return isBodian(track)
+    ? bodianRequiresVip(track) === true
+    : legacyFlag(track);
+}
+
+// 显示标签与允许音频落盘是两项独立判断，保留旧数据的缓存限制。
+export function shouldSkipAudioCache(track) {
+  return (
+    legacyFlag(track) ||
+    (isBodian(track) &&
+      (enabled(track?.payInfo?.feeType?.vip) ||
+        enabled(track?.requiresVip) ||
+        enabled(track?.vipOnly) ||
+        enabled(track?.payInfo?.requiresVip) ||
+        enabled(track?.payInfo?.vipOnly)))
+  );
+}
+
 export function memberIds(rows = []) {
   return [
     ...new Set(

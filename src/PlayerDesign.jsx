@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
 import { get, set, del, createStore } from "idb-keyval";
 import {
   Check,
@@ -402,7 +410,8 @@ export function PlayerDetails() {
     </>
   );
 }
-export function DesignSettings({ track, compact = false, showLyrics }) {
+export function DesignSettings({ track, compact = false, showLyrics, onDone }) {
+  const Body = compact ? "div" : Fragment;
   const { prefs: p, update, t } = useUI(),
     input = useRef(),
     movie = useRef();
@@ -521,197 +530,204 @@ export function DesignSettings({ track, compact = false, showLyrics }) {
           </span>
         </button>
       )}
-      <div className="design-modes">
-        {modes.map(([value, zh, en]) => (
-          <button
-            key={value}
-            aria-pressed={p.backdrop === value}
-            disabled={busy}
-            onClick={() => select(value)}
-          >
-            <span
-              className={
-                "wash-choice " + (value === "plain" ? "theme-split" : value)
-              }
-              style={{ "--from": p.backColor, "--to": p.endColor }}
-            >
-              {value === "cover" ? (
-                <Art track={track} />
-              ) : value === "video" ? (
-                <Film size={21} />
-              ) : value === "photo" ? (
-                photo ? (
-                  <img alt="" src={photo} />
-                ) : (
-                  <ImagePlus size={21} />
-                )
-              ) : null}
-              {p.backdrop === value && (
-                <i>
-                  <Check size={12} />
-                </i>
-              )}
-            </span>
-            {t(zh, en)}
-          </button>
-        ))}
-      </div>
-      <WorkshopPicker />
-      <input
-        ref={input}
-        type="file"
-        aria-label={t("上传背景图片", "Upload background")}
-        hidden
-        accept="image/jpeg,image/png,image/webp,image/avif"
-        onChange={upload}
-      />
-      <input
-        ref={movie}
-        type="file"
-        hidden
-        accept="video/mp4,video/webm"
-        aria-label={t("上传背景视频", "Upload background video")}
-        onChange={(e) => upload(e, true)}
-      />
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
-      {(image || video) && (
-        <div className="design-upload">
-          <button
-            className="link"
-            disabled={busy}
-            onClick={() => (video ? movie : input).current.click()}
-          >
-            {video ? <Film size={16} /> : <ImagePlus size={16} />}
-            {video ? t("更换视频", "Replace video") : t("更换图片", "Replace")}
-          </button>
-          <button className="link" disabled={busy} onClick={remove}>
-            <Trash2 size={15} />
-            {video ? t("删除视频", "Remove video") : t("删除图片", "Remove")}
-          </button>
-        </div>
-      )}
-      {(gradient || p.backdrop === "solid") && (
-        <div className="design-colors">
-          {palettes.map(([a, b]) => (
+      <Body {...(compact ? { className: "design-scroll" } : {})}>
+        <div className="design-modes">
+          {modes.map(([value, zh, en]) => (
             <button
-              key={a}
-              aria-label={a + " " + b}
-              aria-pressed={
-                p.backColor === a && (!gradient || p.endColor === b)
-              }
-              onClick={() => update({ backColor: a, endColor: b })}
-              style={{
-                background: gradient
-                  ? "linear-gradient(135deg," + a + "," + b + ")"
-                  : a,
-              }}
-            />
+              key={value}
+              aria-pressed={p.backdrop === value}
+              disabled={busy}
+              onClick={() => select(value)}
+            >
+              <span
+                className={
+                  "wash-choice " + (value === "plain" ? "theme-split" : value)
+                }
+                style={{ "--from": p.backColor, "--to": p.endColor }}
+              >
+                {value === "cover" ? (
+                  <Art track={track} />
+                ) : value === "video" ? (
+                  <Film size={21} />
+                ) : value === "photo" ? (
+                  photo ? (
+                    <img alt="" src={photo} />
+                  ) : (
+                    <ImagePlus size={21} />
+                  )
+                ) : null}
+                {p.backdrop === value && (
+                  <i>
+                    <Check size={12} />
+                  </i>
+                )}
+              </span>
+              {t(zh, en)}
+            </button>
           ))}
-          {(gradient ? ["backColor", "endColor"] : ["backColor"]).map(
-            (field, i) => (
-              <label key={field} style={{ background: p[field] }}>
-                <Palette size={16} />
-                <input
-                  type="color"
-                  aria-label={
-                    i
-                      ? t("结束颜色", "End color")
-                      : t("背景颜色", "Background color")
-                  }
-                  value={p[field]}
-                  onChange={(e) => update({ [field]: e.target.value })}
-                />
-              </label>
-            ),
+        </div>
+        <WorkshopPicker />
+        <input
+          ref={input}
+          type="file"
+          aria-label={t("上传背景图片", "Upload background")}
+          hidden
+          accept="image/jpeg,image/png,image/webp,image/avif"
+          onChange={upload}
+        />
+        <input
+          ref={movie}
+          type="file"
+          hidden
+          accept="video/mp4,video/webm"
+          aria-label={t("上传背景视频", "Upload background video")}
+          onChange={(e) => upload(e, true)}
+        />
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+        {(image || video) && (
+          <div className="design-upload">
+            <button
+              className="link"
+              disabled={busy}
+              onClick={() => (video ? movie : input).current.click()}
+            >
+              {video ? <Film size={16} /> : <ImagePlus size={16} />}
+              {video
+                ? t("更换视频", "Replace video")
+                : t("更换图片", "Replace")}
+            </button>
+            <button className="link" disabled={busy} onClick={remove}>
+              <Trash2 size={15} />
+              {video ? t("删除视频", "Remove video") : t("删除图片", "Remove")}
+            </button>
+          </div>
+        )}
+        {(gradient || p.backdrop === "solid") && (
+          <div className="design-colors">
+            {palettes.map(([a, b]) => (
+              <button
+                key={a}
+                aria-label={a + " " + b}
+                aria-pressed={
+                  p.backColor === a && (!gradient || p.endColor === b)
+                }
+                onClick={() => update({ backColor: a, endColor: b })}
+                style={{
+                  background: gradient
+                    ? "linear-gradient(135deg," + a + "," + b + ")"
+                    : a,
+                }}
+              />
+            ))}
+            {(gradient ? ["backColor", "endColor"] : ["backColor"]).map(
+              (field, i) => (
+                <label key={field} style={{ background: p[field] }}>
+                  <Palette size={16} />
+                  <input
+                    type="color"
+                    aria-label={
+                      i
+                        ? t("结束颜色", "End color")
+                        : t("背景颜色", "Background color")
+                    }
+                    value={p[field]}
+                    onChange={(e) => update({ [field]: e.target.value })}
+                  />
+                </label>
+              ),
+            )}
+          </div>
+        )}
+        <div className="background-controls">
+          {gradient && (
+            <Range
+              label={t("渐变角度", "Angle")}
+              field="angle"
+              min={0}
+              max={360}
+              unit="°"
+            />
+          )}
+          {(video || (workshop && p.workshopVideo)) && (
+            <Range
+              field="videoRate"
+              label={t("视频速度", "Video speed")}
+              min={0.25}
+              max={2}
+              step={0.25}
+              unit="×"
+            />
+          )}
+          {(image || video || workshop || cover) && (
+            <>
+              <Range
+                label={t("背景浓度", "Intensity")}
+                field={image || video || workshop ? "photoStrength" : "wash"}
+                min={0}
+                max={100}
+                unit="%"
+              />
+              <Range
+                label={t("模糊程度", "Blur")}
+                field={image || video || workshop ? "photoBlur" : "blur"}
+                min={0}
+                max={45}
+                unit="px"
+              />
+            </>
+          )}
+          {(image || video || workshop) && (
+            <>
+              <Range
+                label={
+                  workshop
+                    ? t("壁纸缩放", "Wallpaper zoom")
+                    : video
+                      ? t("视频缩放", "Video zoom")
+                      : t("图片缩放", "Zoom")
+                }
+                field="photoZoom"
+                min={100}
+                max={200}
+                unit="%"
+              />
+              <Range
+                label={t("水平位置", "Horizontal")}
+                field="photoX"
+                min={0}
+                max={100}
+                unit="%"
+              />
+              <Range
+                label={t("垂直位置", "Vertical")}
+                field="photoY"
+                min={0}
+                max={100}
+                unit="%"
+              />
+            </>
+          )}
+          <Choice
+            field="inkMode"
+            label={t("文字与控件", "Text and controls")}
+            values={[
+              ["auto", "自动", "Auto"],
+              ["light", "浅色", "Light"],
+              ["dark", "深色", "Dark"],
+            ]}
+          />
+          {(image || cover || gradient) && (
+            <Toggle
+              field="backMotion"
+              label={t("背景缓慢流动", "Slow drift")}
+            />
           )}
         </div>
-      )}
-      <div className="background-controls">
-        {gradient && (
-          <Range
-            label={t("渐变角度", "Angle")}
-            field="angle"
-            min={0}
-            max={360}
-            unit="°"
-          />
-        )}
-        {(video || (workshop && p.workshopVideo)) && (
-          <Range
-            field="videoRate"
-            label={t("视频速度", "Video speed")}
-            min={0.25}
-            max={2}
-            step={0.25}
-            unit="×"
-          />
-        )}
-        {(image || video || workshop || cover) && (
-          <>
-            <Range
-              label={t("背景浓度", "Intensity")}
-              field={image || video || workshop ? "photoStrength" : "wash"}
-              min={0}
-              max={100}
-              unit="%"
-            />
-            <Range
-              label={t("模糊程度", "Blur")}
-              field={image || video || workshop ? "photoBlur" : "blur"}
-              min={0}
-              max={45}
-              unit="px"
-            />
-          </>
-        )}
-        {(image || video || workshop) && (
-          <>
-            <Range
-              label={
-                workshop
-                  ? t("壁纸缩放", "Wallpaper zoom")
-                  : video
-                    ? t("视频缩放", "Video zoom")
-                    : t("图片缩放", "Zoom")
-              }
-              field="photoZoom"
-              min={100}
-              max={200}
-              unit="%"
-            />
-            <Range
-              label={t("水平位置", "Horizontal")}
-              field="photoX"
-              min={0}
-              max={100}
-              unit="%"
-            />
-            <Range
-              label={t("垂直位置", "Vertical")}
-              field="photoY"
-              min={0}
-              max={100}
-              unit="%"
-            />
-          </>
-        )}
-        <Choice
-          field="inkMode"
-          label={t("文字与控件", "Text and controls")}
-          values={[
-            ["auto", "自动", "Auto"],
-            ["light", "浅色", "Light"],
-            ["dark", "深色", "Dark"],
-          ]}
-        />
-        {(image || cover || gradient) && (
-          <Toggle field="backMotion" label={t("背景缓慢流动", "Slow drift")} />
-        )}
-      </div>
+      </Body>
       <div className="design-bottom">
         <button
           className="link"
@@ -733,7 +749,11 @@ export function DesignSettings({ track, compact = false, showLyrics }) {
           <RotateCcw size={14} />
           {t("还原背景", "Reset background")}
         </button>
-        {!compact && (
+        {compact ? (
+          <button className="design-done" onClick={onDone}>
+            {t("完成", "Done")}
+          </button>
+        ) : (
           <button className="secondary" onClick={showLyrics}>
             {t("查看播放器", "Preview player")}
           </button>
@@ -742,63 +762,79 @@ export function DesignSettings({ track, compact = false, showLyrics }) {
     </div>
   );
 }
-export function DesignButton({ track }) {
+export function DesignButton({ track, onOpen }) {
   const { t } = useUI();
-  const [open, setOpen] = useState(false);
-  const trigger = useRef(),
-    panel = useRef();
-  useEffect(() => {
-    if (!open) return;
-    const close = (e) => {
+  const [host, setHost] = useState(null);
+  const id = useId(),
+    trigger = useRef(null),
+    panel = useRef(null);
+  function close() {
+    setHost(null);
+    trigger.current?.querySelector("button")?.focus({ preventScroll: true });
+  }
+  useLayoutEffect(() => {
+    if (!host) return;
+    const node = panel.current;
+    const anchor = trigger.current;
+    node.focus({ preventScroll: true });
+    const outside = (event) => {
       if (
-        !trigger.current?.contains(e.target) &&
-        !panel.current?.contains(e.target) &&
-        !e.target.closest(".picker-menu")
+        node.contains(event.target) ||
+        anchor.contains(event.target) ||
+        event.target.closest(".picker-menu")
       )
-        setOpen(false);
+        return;
+      setHost(null);
     };
-    const key = (e) => {
-      if (e.key === "Escape" && !document.querySelector('[role="listbox"]')) {
-        e.preventDefault();
-        e.stopPropagation();
-        setOpen(false);
-        trigger.current?.querySelector("button")?.focus();
-      }
+    const key = (event) => {
+      if (event.key !== "Escape" || document.querySelector(".picker-menu"))
+        return;
+      event.preventDefault();
+      event.stopPropagation();
+      close();
     };
-    document.addEventListener("pointerdown", close);
+    document.addEventListener("click", outside, true);
     window.addEventListener("keydown", key, true);
     return () => {
-      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("click", outside, true);
       window.removeEventListener("keydown", key, true);
     };
-  }, [open]);
+  }, [host]);
   return (
     <div className="design-button" ref={trigger}>
       <Icon
         label={t("播放背景", "Background")}
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        aria-expanded={!!host}
+        aria-controls={host ? id : undefined}
+        aria-haspopup="dialog"
+        onClick={() => {
+          if (!host) onOpen?.();
+          setHost(host ? null : trigger.current.closest(".immersive"));
+        }}
       >
         <Palette size={18} />
       </Icon>
-      {open && (
-        <aside
-          ref={panel}
-          className="design-pop"
-          aria-label={t("自定义播放背景", "Customize background")}
-        >
-          <header>
-            <strong>{t("播放背景", "Background")}</strong>
-            <Icon
-              label={t("关闭背景设置", "Close settings")}
-              onClick={() => setOpen(false)}
-            >
-              <X size={17} />
-            </Icon>
-          </header>
-          <DesignSettings compact track={track} />
-        </aside>
-      )}
+      {/* 将面板挂在播放器根层，脱离工具栏的动画、拖动区域和层叠上下文。 */}
+      {host &&
+        createPortal(
+          <aside
+            className="design-pop"
+            ref={panel}
+            id={id}
+            tabIndex={-1}
+            role="dialog"
+            aria-label={t("自定义播放背景", "Customize background")}
+          >
+            <header>
+              <strong>{t("播放背景", "Background")}</strong>
+              <Icon label={t("关闭背景设置", "Close settings")} onClick={close}>
+                <X size={17} />
+              </Icon>
+            </header>
+            <DesignSettings compact track={track} onDone={close} />
+          </aside>,
+          host,
+        )}
     </div>
   );
 }
