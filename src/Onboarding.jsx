@@ -491,7 +491,7 @@ export function Onboarding({ finish, replay }) {
           className="zoom"
           onClose={() => setZoom(false)}
         >
-          <img src="/art/desktop.webp" alt="Mint Music 2.3.8" />
+          <img src="/art/desktop.webp" alt="Mint Music 2.3.9" />
         </Dialog>
       )}
     </main>

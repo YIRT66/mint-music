@@ -5,7 +5,7 @@
 <p align="center">为 Windows 设计的音乐播放器。浏览封面墙，听本地收藏，让歌词随音乐登上屏幕。</p>
 
 <p align="center">
-  <a href="https://github.com/YIRT66/mint-music/releases/tag/v2.3.8">下载 2.3.8</a> · <a href="https://music.tyxowo.top/">官网</a> ·
+  <a href="https://github.com/YIRT66/mint-music/releases/tag/v2.3.9">下载 2.3.9</a> · <a href="https://music.tyxowo.top/">官网</a> ·
   <a href="https://github.com/YIRT66/mint-music/releases">版本记录</a> ·
   <a href="docs/architecture.md">架构与数据流</a>
 </p>
@@ -13,22 +13,20 @@
 <p align="center">
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-18241f?style=flat-square">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-08755a?style=flat-square">
-  <img alt="2.3.8" src="https://img.shields.io/badge/Windows-2.3.8-18241f?style=flat-square">
+  <img alt="2.3.9" src="https://img.shields.io/badge/Windows-2.3.9-18241f?style=flat-square">
 </p>
 
 薄荷音乐把本地文件、平台收藏和私人漫游放进同一个播放队列。关掉主窗口后，可以从系统托盘切歌，让桌面歌词留在屏幕上。直播或录制时，可以单独捕获 `MintAudio.exe`，保留通话和系统提示音原有的输出设备。
 
 [官网唱机](https://music.tyxowo.top/#listen)的首曲是《Time to Love》。点击唱片可以播放或暂停，也可以切换到 Mint Sessions 的《初晴》《落日骑行》和《夜行列车》。
 
-## 2.3.8
+## 2.3.9
 
-**界面修复版** · [下载安装版](https://github.com/YIRT66/mint-music/releases/download/v2.3.8/MintMusic-Setup-2.3.8-x64-UIFix.exe) · [下载免安装版](https://github.com/YIRT66/mint-music/releases/download/v2.3.8/MintMusic-Portable-2.3.8-x64-UIFix.zip) · [SHA-256 校验值](https://github.com/YIRT66/mint-music/releases/download/v2.3.8/SHA256SUMS-UIFix.txt)
+[下载安装版](https://github.com/YIRT66/mint-music/releases/download/v2.3.9/MintMusic-Setup-2.3.9-x64.exe) · [下载免安装版](https://github.com/YIRT66/mint-music/releases/download/v2.3.9/MintMusic-Portable-2.3.9-x64.zip) · [SHA-256 校验值](https://github.com/YIRT66/mint-music/releases/download/v2.3.9/SHA256SUMS.txt)
 
-打开播放背景面板时，封面、黑胶、歌名和歌词会一起让出空间。面板可以独立滚动，按 Esc 可关闭。导入歌单页统一了亚克力与黑白主题下的操作栏和选中状态，重新全选时保留导入偏好。
+打开播放背景面板时，封面、黑胶、歌名和歌词会一起让出空间。面板支持独立滚动，按 Esc 可关闭。导入歌单页的操作栏会随主题变化，重新全选时保留导入偏好。
 
-波点音乐仅在平台明确标注整曲需要会员时显示 VIP。旧曲库中含义不明确的标记不再触发跨平台切换，播放权限仍由平台确认。
-
-本次包含此前的网络修复，版本号沿用 2.3.8。已安装同版本的用户请从托盘退出后手动安装带 `UIFix` 的文件。旧版与各次修复说明见 [v2.3.8 发布页](https://github.com/YIRT66/mint-music/releases/tag/v2.3.8)。
+波点音乐仅在平台明确标注整曲需要会员时显示 VIP。旧曲库中含义不明确的标记不再触发跨平台切换。2.3.9 也包含此前的网络恢复与请求去重修复，已安装 2.3.8 的用户可在「设置 → 关于」检查更新。
 
 在「设置 → 账号与音源」查看各平台的连接状态和会员标记，切换音源、导入喜欢的歌曲或打开平台歌单。平台返回多档音质时，可以从歌曲菜单选择。会员优先播放只匹配歌名、歌手和时长相符的版本，播放权限由平台确认。
 
@@ -67,7 +65,7 @@
 面向 **Windows 10 / 11 x64**，需要 WebView2 Runtime。前往 [发行页面](https://github.com/YIRT66/mint-music/releases/latest) 下载 Windows 安装程序，或将免安装 ZIP 完整解压到同一目录。当前发布的 Windows 文件未做 Authenticode 签名。可将下列命令输出与发行页提供的 SHA-256 比对。
 
 ```powershell
-Get-FileHash .\MintMusic-Setup-2.3.8-x64.exe -Algorithm SHA256
+Get-FileHash .\MintMusic-Setup-2.3.9-x64.exe -Algorithm SHA256
 ```
 
 ## 从源码构建
@@ -77,7 +75,7 @@ Get-FileHash .\MintMusic-Setup-2.3.8-x64.exe -Algorithm SHA256
 ```powershell
 git clone https://github.com/YIRT66/mint-music.git
 Set-Location mint-music
-git switch --detach v2.3.8
+git switch --detach v2.3.9
 npm ci
 npm run build:folia
 npm run desktop
@@ -99,6 +97,6 @@ npm run desktop
 
 ## 许可与致谢
 
-薄荷音乐原创部分保留 [MIT](LICENSE) 许可。感谢 [chthollyphile 和 Folia 贡献者](https://github.com/chthollyphile/folia-major) 提供歌词渲染器。Folia 和本项目的渲染器适配层采用 [GNU AGPL v3](integrations/folia-tools/LICENSE)，包含它们的 2.3.8 组合发行版按该许可提供。构建使用 [Tauri](https://tauri.app/)、[React](https://react.dev/)、[CPAL](https://github.com/RustAudio/cpal)、[GSAP](https://gsap.com/) 和 [Lucide](https://lucide.dev/)。第三方依赖和素材适用各自许可，详见 [素材与第三方声明](NOTICE.md)。
+薄荷音乐原创部分保留 [MIT](LICENSE) 许可。感谢 [chthollyphile 和 Folia 贡献者](https://github.com/chthollyphile/folia-major) 提供歌词渲染器。Folia 和本项目的渲染器适配层采用 [GNU AGPL v3](integrations/folia-tools/LICENSE)，包含它们的 2.3.9 组合发行版按该许可提供。构建使用 [Tauri](https://tauri.app/)、[React](https://react.dev/)、[CPAL](https://github.com/RustAudio/cpal)、[GSAP](https://gsap.com/) 和 [Lucide](https://lucide.dev/)。第三方依赖和素材适用各自许可，详见 [素材与第三方声明](NOTICE.md)。
 
 薄荷音乐是一款独立播放器，与所支持的平台无隶属关系。
