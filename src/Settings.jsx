@@ -40,6 +40,7 @@ import { LyricsSettings } from "./DesktopLyrics";
 import { About } from "./About";
 import { Release } from "./Onboarding";
 import { desktop } from "./platform";
+import { webPlayer } from "./webMode.mjs";
 import { AudioOptions } from "./Features";
 import { Tools, CacheSettings } from "./Tools";
 import { DesignSettings, PlayerDetails, designDefaults } from "./PlayerDesign";
@@ -87,7 +88,9 @@ export function Settings({
     ["plugins", Puzzle, "插件管理", "Plugins"],
     ["diagnostics", Activity, "运行日志", "Diagnostics"],
     ["about", Info, "关于", "About"],
-  ];
+  ].filter(
+    ([key]) => !webPlayer || !["desktop", "lyrics", "plugins"].includes(key),
+  );
   const title = groups.find((g) => g[0] === tab) || groups[0];
   const line = (label, value, onChange, options) => (
     <div className="setting-line">
@@ -181,6 +184,23 @@ export function Settings({
                     ],
                   )}
                 </div>
+                {!prefs.guestMode && (
+                  <div className="prefs-block">
+                    <Toggle
+                      field="platformSync"
+                      label={t(
+                        "同步播放与收藏到原平台",
+                        "Sync playback and favorites to the source service",
+                      )}
+                    />
+                    <p className="muted sync-explain">
+                      {t(
+                        "网易云支持播放、喜欢和歌单收藏，酷狗两版支持播放和喜欢，汽水支持喜欢。波点和 QQ 音乐仅保存在薄荷。不会补传历史记录。",
+                        "NetEase supports play history, likes and playlist saves. Kugou supports history and likes. Qishui supports likes. Bodian and QQ changes stay in Mint. No past activity is uploaded.",
+                      )}
+                    </p>
+                  </div>
+                )}
                 <MembershipSettings
                   statuses={statuses}
                   refresh={refreshAccounts}

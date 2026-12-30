@@ -476,19 +476,21 @@ function ResultPage({
     <>
       <h1 className="page-title">{term}</h1>
       <SlidingGroup className="tabs">
-        {["songs", "artists", "albums", "lists", "mv"].map((v, i) => (
-          <button key={v} aria-pressed={tab === v} onClick={() => setTab(v)}>
-            {
-              [
-                t("歌曲", "Songs"),
-                t("歌手", "Artists"),
-                t("专辑", "Albums"),
-                t("歌单", "Playlists"),
-                "MV",
-              ][i]
-            }
-          </button>
-        ))}
+        {["songs", "artists", "albums", "lists", "mv"]
+          .filter((id) => !prefs.guestMode || id !== "mv")
+          .map((v, i) => (
+            <button key={v} aria-pressed={tab === v} onClick={() => setTab(v)}>
+              {
+                [
+                  t("歌曲", "Songs"),
+                  t("歌手", "Artists"),
+                  t("专辑", "Albums"),
+                  t("歌单", "Playlists"),
+                  "MV",
+                ][i]
+              }
+            </button>
+          ))}
       </SlidingGroup>
       {tab === "mv" ? (
         <MVResults term={term} open={openMV} />

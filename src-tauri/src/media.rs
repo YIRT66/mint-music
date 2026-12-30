@@ -37,6 +37,7 @@ impl AudioCache {
             return;
         };
         if token.is_empty()
+            || result["playbackTrack"]["id"].as_str().is_some_and(|actual| actual != id)
             || !track["quality"].is_null()
             || track["vip"] == true
             || result["vip"] == true

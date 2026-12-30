@@ -2008,7 +2008,7 @@ dependencies = [
 
 [[package]]
 name = "mint-music"
-version = "2.3.9"
+version = "2.3.10"
 dependencies = [
  "flate2",
  "futures-util",

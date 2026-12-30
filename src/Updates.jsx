@@ -8,6 +8,7 @@ import {
   X,
 } from "lucide-react";
 import { desktop } from "./platform";
+import { webPlayer } from "./webMode.mjs";
 import { load, save } from "./core.mjs";
 import { Toggle, Dialog, useUI } from "./ui";
 import { releaseInfo, shouldPrompt } from "./releases.mjs";
@@ -80,7 +81,7 @@ export function useUpdates() {
     }
   }
   useEffect(() => {
-    if (!prefs.autoUpdates) {
+    if (webPlayer || !prefs.autoUpdates) {
       prompt(false);
       return;
     }

@@ -18,7 +18,7 @@ const archive=resolve(base,"Folia-v0.8.6-renderer-source.tar.gz");
 if(!existsSync(join(upstream,"src"))){
   if(existsSync(archive)){
     const digest=createHash("sha256").update(readFileSync(archive)).digest("hex");
-    if(digest!=="38fad708f603b084a90fe1e5bd642a49e163b14da9b57aa95ea693ffa6b9fb56")throw Error("Folia 源码包校验失败，请重新下载 v2.3.9 随附的源码包");
+    if(digest!=="38fad708f603b084a90fe1e5bd642a49e163b14da9b57aa95ea693ffa6b9fb56")throw Error("Folia 源码包校验失败，请重新下载 v2.3.10 随附的源码包");
     run("tar",["-xzf",archive]);
   }else{
     const repo=join(work,"checkout");

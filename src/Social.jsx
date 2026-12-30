@@ -288,14 +288,14 @@ export function AccountTools({ user, setUser, notify, initial }) {
   );
 }
 
-export function Community({ go, ready, connect }) {
+export function Community({ go, ready, connect, initialAuthor }) {
   const { t } = useUI();
   const [tab, setTab] = useState("playlists"),
     [q, setQ] = useState(""),
     [page, setPage] = useState(0),
     [rows, setRows] = useState([]),
     [more, setMore] = useState(false);
-  const [author, setAuthor] = useState(null),
+  const [author, setAuthor] = useState(initialAuthor || null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [attempt, retry] = useState(0);

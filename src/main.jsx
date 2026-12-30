@@ -23,8 +23,13 @@ import "./polish.css";
 import "./settingsLayout.css";
 import "./platformDesign.css";
 import "./playerPanels.css";
+import "./localAndBili.css";
 import { MiniPlayer } from "./MiniPlayer";
 import { normalizeDesign, designDefaults } from "./PlayerDesign";
+
+import "./discussionPanel.css";
+import { webPlayer } from "./webMode.mjs";
+if (webPlayer) document.documentElement.dataset.webPlayer = "true";
 
 function useMatch(query) {
   const [media] = useState(() => matchMedia(query)),
@@ -41,7 +46,7 @@ function Root() {
     normalizeDesign(savedPrefs({ ...defaults, ...designDefaults })),
   );
   const [guide, setGuide] = useState(
-    () => !load("ready", false) || location.hash === "#guide",
+    () => (!webPlayer && !load("ready", false)) || location.hash === "#guide",
   );
   const t = useCallback(
     (zh, en) => (prefs.language === "zh" ? zh : en),

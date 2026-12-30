@@ -134,6 +134,14 @@ export async function api(
       }
       const event = !local && transportEvent(error);
       if (event) record(event);
+      if (
+        path === resolvePath &&
+        body?.track?.provider === "qishui" &&
+        attempt === 1 &&
+        error.status === 502 &&
+        error.failure === "invalid"
+      )
+        limits.push(9000);
       if (error.retryable && attempt + 1 < limits.length) {
         recovery = !!event;
         continue;
@@ -201,23 +209,37 @@ function blobUrl(key, blob) {
 }
 export async function localFiles({
   pick = false,
+  folder = false,
   remove = null,
   files = [],
 } = {}) {
   let entries;
   if (desktop) {
-    entries = await invoke("local_files", { pick, remove });
+    entries = await invoke("local_files", { pick, folder, remove });
     entries.forEach((t) => {
       t.url = convertFileSrc(t.path);
     });
   } else {
     let rows = (await readData("browser-files")) || [];
     rows = rows.filter((t) => t.id !== remove);
+    const seen = new Set(rows.map((row) => row.id));
     for (const file of files) {
+      if (!/\.(mp3|m4a|aac|flac|ogg|opus|wav|webm)$/i.test(file.name)) continue;
       const id =
-        "file-" + file.name + "-" + file.size + "-" + file.lastModified;
-      if (!rows.some((t) => t.id === id))
-        rows.push({ name: file.name.replace(/\.[^.]+$/, ""), file, id });
+        "file-" +
+        (file.webkitRelativePath || file.name) +
+        "-" +
+        file.size +
+        "-" +
+        file.lastModified;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      rows.push({
+        filename: file.name,
+        name: file.name.replace(/\.[^.]+$/, ""),
+        file,
+        id,
+      });
     }
     if (remove || files.length) await writeData("browser-files", rows);
     entries = rows.map((t) => ({ ...t, url: blobUrl(t.id, t.file) }));
@@ -232,44 +254,56 @@ export async function localFiles({
       }
     }
   }
-  const songs = [];
-  for (const { id, url, name, file } of entries) {
-    if (!cache[id]) {
-      const info = { title: name, artist: "", album: "", duration: 0 };
-      try {
-        const { parseBlob } = await import("music-metadata");
-        const blob =
-          file ||
-          (await fetch(url, { headers: { Range: "bytes=0-2097151" } }).then(
-            (r) => r.blob(),
-          ));
-        const { common, format } = await parseBlob(blob, { duration: true });
-        info.title = common.title || name;
-        info.artist = common.artist || "";
-        info.album = common.album || "";
-        info.duration = Math.round(format.duration || 0);
-        const pic = common.picture?.[0];
-        if (pic?.data && pic.data.length < 5e6)
-          info.art = new Blob([pic.data], { type: pic.format });
-        if (common.lyrics?.[0]?.text) info.lyrics = common.lyrics[0].text;
-      } catch {
-        /* 缺少标签时仍可按文件名播放 */
+  const songs = new Array(entries.length);
+  let cursor = 0,
+    changed = !!remove;
+  // 限制并发，避免整张专辑同时解码封面；按原目录顺序返回。
+  async function readNext() {
+    while (cursor < entries.length) {
+      const i = cursor++;
+      const { id, url, name, file } = entries[i];
+      if (!cache[id]) {
+        const info = { title: name, artist: "", album: "", duration: 0 };
+        try {
+          const { parseBlob } = await import("music-metadata");
+          const blob =
+            file ||
+            (await fetch(url, { headers: { Range: "bytes=0-2097151" } }).then(
+              (r) => r.blob(),
+            ));
+          const { common, format } = await parseBlob(blob, { duration: true });
+          info.title = common.title || name;
+          info.artist = common.artist || "";
+          info.album = common.album || "";
+          info.duration = Math.round(format.duration || 0);
+          const pic = common.picture?.[0];
+          if (pic?.data && pic.data.length < 5e6)
+            info.art = new Blob([pic.data], { type: pic.format });
+          if (common.lyrics?.[0]?.text) info.lyrics = common.lyrics[0].text;
+        } catch {
+          /* 缺少标签时仍可按文件名播放 */
+        }
+        changed = true;
+        cache[id] = info;
       }
-      cache[id] = info;
+      const { art, ...info } = cache[id];
+      songs[i] = {
+        filename: file?.name,
+        ...info,
+        id,
+        url,
+        provider: "local",
+        source: "本地",
+        cover: art
+          ? blobUrl(id + "-art", art)
+          : "/art/album-" + (i % 6) + ".webp",
+      };
     }
-    const { art, ...info } = cache[id];
-    songs.push({
-      ...info,
-      id,
-      url,
-      provider: "local",
-      source: "本地",
-      cover: art
-        ? blobUrl(id + "-art", art)
-        : "/art/album-" + (songs.length % 6) + ".webp",
-    });
   }
-  if (entries.length || remove) await writeData("metadata", cache);
+  await Promise.all(
+    Array.from({ length: Math.min(3, entries.length) }, readNext),
+  );
+  if (changed) await writeData("metadata", cache);
   return songs;
 }
 export function savedPrefs(defaults) {
@@ -278,6 +312,7 @@ export function savedPrefs(defaults) {
   if (v.reduce || v.motion === "reduced") v.motion = "reduced";
   else if (v.motion !== "system" || !v.motionChosen) v.motion = "full";
   v.reduce = v.motion === "reduced";
+  if (v.guestMode) v.source = "local";
   if (!["zh", "en"].includes(v.language)) v.language = "zh";
   return v;
 }

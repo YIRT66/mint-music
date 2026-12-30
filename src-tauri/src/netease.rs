@@ -61,7 +61,12 @@ fn input(action: &str, id: &str, query: &str, page: u32) -> Result<Value, String
                 && id.split(',').all(|v| {
                     !v.is_empty() && v.len() <= 18 && v.bytes().all(|b| b.is_ascii_digit())
                 }) => {}
-        "playlist" | "resolve" | "lyrics"
+        "played"
+            if (5..=86400).contains(&page)
+                && !id.is_empty()
+                && id.len() <= 18
+                && id.bytes().all(|b| b.is_ascii_digit()) => {}
+        "like" | "unlike" | "save" | "unsave" | "playlist" | "resolve" | "lyrics"
             if !id.is_empty() && id.len() <= 18 && id.bytes().all(|v| v.is_ascii_digit()) => {}
         "search" | "playlists" | "suggest"
             if !query.trim().is_empty() && query.chars().count() <= 200 && page <= 10000 => {}

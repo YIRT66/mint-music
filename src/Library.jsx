@@ -24,11 +24,16 @@ import {
   AudioLines,
   ArrowUpRight,
   ListEnd,
+  MessageCircle,
+  Download,
   ArrowDownToLine,
+  FolderOpen,
+  UserRound,
+  FolderPlus,
 } from "lucide-react";
 import { Art, Icon, Dialog, useUI } from "./ui";
 import { formatTime } from "./lyrics.mjs";
-import { sourceOf, originals } from "./core.mjs";
+import { sourceOf } from "./core.mjs";
 import { credits, asArtist, sameAlbum } from "./catalogData.mjs";
 
 export function TrackList({
@@ -162,6 +167,8 @@ export function TrackList({
 }
 
 export function TrackActions({
+  comments,
+  download,
   track,
   anchor,
   point,
@@ -220,7 +227,8 @@ export function TrackActions({
     }
     function scroll(e) {
       // 同步歌词会自行滚动，只有锚点所在的容器滚动时才关闭菜单。
-      if (e.target === document || e.target.contains?.(anchor)) dismiss.current();
+      if (e.target === document || e.target.contains?.(anchor))
+        dismiss.current();
     }
     place();
     node.focus({ preventScroll: true });
@@ -341,6 +349,13 @@ export function TrackActions({
         player.current.id === track.id,
       )}
       <hr />
+      {comments &&
+        track.provider !== "local" &&
+        track.provider !== "bilibili" &&
+        item(MessageCircle, t("歌曲评论", "Comments"), () => comments(track))}
+      {download &&
+        track.provider !== "bilibili" &&
+        item(Download, t("下载歌曲", "Download song"), () => download([track]))}
       {item(Heart, liked ? t("取消喜欢", "Unlike") : t("我喜欢", "Like"), () =>
         like(track),
       )}
@@ -477,6 +492,8 @@ export function Albums({ items, open }) {
   );
 }
 export function Home({
+  pick,
+  pickFolder,
   radio,
   online,
   playRadio,
@@ -521,10 +538,20 @@ export function Home({
           <div>
             <button
               className="listen"
-              onClick={playing ? player.toggle : playRadio}
+              onClick={
+                !online && !radio.length
+                  ? pick
+                  : playing
+                    ? player.toggle
+                    : playRadio
+              }
             >
               {playing ? <Pause /> : <Play />}
-              {playing ? t("暂停", "Pause") : t("开始漫游", "Play radio")}
+              {!online && !radio.length
+                ? t("导入本地音乐", "Import music")
+                : playing
+                  ? t("暂停", "Pause")
+                  : t("开始漫游", "Play radio")}
             </button>
             <Icon
               className="next-set"
@@ -543,6 +570,42 @@ export function Home({
           <ArrowUpRight />
         </button>
       </section>
+      {!online && !radio.length && !loading && (
+        <section className="start-library">
+          <h2>{t("我的音乐", "My music")}</h2>
+          {[
+            [
+              FolderOpen,
+              t("添加音乐文件", "Add music files"),
+              "MP3、FLAC、WAV、M4A、AAC、OGG",
+              pick,
+            ],
+            [
+              FolderPlus,
+              t("导入文件夹", "Import folder"),
+              t("包含子文件夹中的音乐", "Include all subfolders"),
+              pickFolder,
+            ],
+            [
+              UserRound,
+              verified
+                ? t("关联音乐平台", "Connect music services")
+                : t("登录薄荷音乐", "Sign in to Mint Music"),
+              t("同步喜欢的歌曲和歌单", "Sync your likes and playlists"),
+              login,
+            ],
+          ].map(([I, title, note, action]) => (
+            <button key={title} onClick={action}>
+              <I size={21} />
+              <span>
+                <strong>{title}</strong>
+                <small>{note}</small>
+              </span>
+              <ChevronRight size={17} />
+            </button>
+          ))}
+        </section>
+      )}
       {previewOnly && pending && !picks.length && !trending.length ? (
         <div className="empty" role="status">
           {reconnecting ? (

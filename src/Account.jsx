@@ -843,7 +843,11 @@ export function Platforms({
               {isOpen && native && !linked && (
                 <div className="service-detail" ref={detail}>
                   {native && (
-                    <div className="code-frame">
+                    <div
+                      className={
+                        "code-frame" + (id === "qishui" ? " douyin-code" : "")
+                      }
+                    >
                       {qr && (
                         <img
                           alt={
@@ -879,8 +883,19 @@ export function Platforms({
                     </div>
                   )}
                   <div>
-                    <strong role="status">{stages[step]}</strong>
-                    <p>{sourceLabel(id)} App</p>
+                    <strong role="status">
+                      {id === "qishui" && step === "waiting"
+                        ? t("请用抖音扫一扫", "Scan with Douyin")
+                        : stages[step]}
+                    </strong>
+                    <p>
+                      {id === "qishui"
+                        ? t(
+                            "在抖音中确认授权，关联汽水音乐",
+                            "Confirm in Douyin to link Qishui Music",
+                          )
+                        : sourceLabel(id) + " App"}
+                    </p>
                     {error && (
                       <p className="error" role="alert">
                         {error}

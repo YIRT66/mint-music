@@ -44,6 +44,7 @@ impl Streams {
     pub fn new() -> Result<Self, reqwest::Error> {
         Ok(Self{entries:Mutex::default(),http:Client::builder().redirect(reqwest::redirect::Policy::none())
             .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36")
+            .tcp_nodelay(true).pool_idle_timeout(Duration::from_secs(120))
             .connect_timeout(Duration::from_secs(7)).timeout(Duration::from_secs(18)).build()?})
     }
     pub fn add(&self, uri: &str, kind: &'static str) -> Result<String, String> {
@@ -97,8 +98,8 @@ impl Streams {
 fn byte_range(s: &str) -> Option<(u64, u64)> {
     let (a, b) = s.strip_prefix("bytes=")?.split_once('-')?;
     let start = a.parse::<u64>().ok()?;
-    // 首包缩小到 192 KiB，后续分段保持 1 MiB，减少切歌时废弃的下载。
-    let size = if start == 0 { 192 * 1024 } else { 1024 * 1024 };
+    // 首包缩小到 64 KiB，后续分段保持 1 MiB，减少切歌时废弃的下载。
+    let size = if start == 0 { 64 * 1024 } else { 1024 * 1024 };
     let cap = start.checked_add(size - 1)?;
     let end = if b.is_empty() {
         cap
@@ -314,7 +315,7 @@ mod tests {
             &Url::parse("https://m10.music.126.net.invalid/test").unwrap(),
             "netease"
         ));
-        assert_eq!(byte_range("bytes=0-"), Some((0, 192 * 1024 - 1)));
+        assert_eq!(byte_range("bytes=0-"), Some((0, 64 * 1024 - 1)));
         assert_eq!(byte_range("bytes=0-1"), Some((0, 1)));
         assert_eq!(byte_range("bytes=25-"), Some((25, 1048600)));
         for value in [

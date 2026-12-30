@@ -1,6 +1,6 @@
 use serde::Serialize;
 use std::{
-    collections::hash_map::DefaultHasher,
+    collections::{hash_map::DefaultHasher, HashSet},
     fs,
     hash::{Hash, Hasher},
     path::{Path, PathBuf},
@@ -25,10 +25,59 @@ fn supported(path: &Path) -> bool {
             .is_some_and(|x| EXTENSIONS.contains(&x.to_ascii_lowercase().as_str()))
 }
 
+// 只扫描用户在系统对话框里选定的目录。跳过符号链接和 Windows 目录联接，避免循环和越界。
+fn scan_folder(root: PathBuf) -> Vec<PathBuf> {
+    let mut stack = vec![root];
+    let mut files = Vec::new();
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = fs::read_dir(dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            if kind.is_symlink() {
+                continue;
+            }
+            #[cfg(windows)]
+            {
+                use std::os::windows::fs::MetadataExt;
+                if !entry
+                    .metadata()
+                    .is_ok_and(|m| m.file_attributes() & 0x400 == 0)
+                {
+                    continue;
+                }
+            }
+            let path = entry.path();
+            if kind.is_dir() {
+                stack.push(path);
+            } else if kind.is_file() && supported(&path) {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    files
+}
+
+fn path_key(path: &Path) -> PathBuf {
+    #[cfg(windows)]
+    {
+        PathBuf::from(path.to_string_lossy().to_lowercase())
+    }
+    #[cfg(not(windows))]
+    {
+        path.to_path_buf()
+    }
+}
+
 #[tauri::command]
 pub async fn local_files(
     app: AppHandle,
     pick: bool,
+    folder: Option<bool>,
     remove: Option<String>,
 ) -> Result<Vec<SongFile>, String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -41,19 +90,39 @@ pub async fn local_files(
         } else {
             vec![]
         };
-        if pick {
-            let selected = app
+        let folder = folder.unwrap_or(false);
+        let selected = if folder {
+            match app
                 .dialog()
+                .file()
+                .blocking_pick_folder()
+                .and_then(|p| p.into_path().ok())
+            {
+                Some(dir) => {
+                    let found = scan_folder(dir);
+                    if found.is_empty() {
+                        return Err("此文件夹及其子目录中没有可读取的音频文件".into());
+                    }
+                    found
+                }
+                None => Vec::new(),
+            }
+        } else if pick {
+            app.dialog()
                 .file()
                 .add_filter("Audio", EXTENSIONS)
                 .blocking_pick_files()
-                .unwrap_or_default();
-            for path in selected.into_iter().filter_map(|p| p.into_path().ok()) {
-                if supported(&path) && !paths.contains(&path) {
-                    paths.push(path);
-                }
-            }
-        }
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|p| p.into_path().ok())
+                .filter(|p| supported(p))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let old_len = paths.len();
+        let mut seen: HashSet<_> = paths.iter().map(|p| path_key(p)).collect();
+        paths.extend(selected.into_iter().filter(|p| seen.insert(path_key(p))));
         let mut songs = vec![];
         paths.retain(|path| {
             let mut hash = DefaultHasher::new();
@@ -76,7 +145,7 @@ pub async fn local_files(
             }
             true
         });
-        if pick || remove.is_some() {
+        if old_len != paths.len() {
             let temp = file.with_extension("tmp");
             fs::write(
                 &temp,
@@ -89,4 +158,30 @@ pub async fn local_files(
     })
     .await
     .map_err(|_| "导入本地歌曲失败".to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn recursive_audio_import() {
+        let root = std::env::temp_dir().join(format!("mint-audio-scan-{}", std::process::id()));
+        let sub = root.join("专辑");
+        fs::create_dir(&root).unwrap();
+        fs::create_dir(&sub).unwrap();
+        let files = [root.join("a.MP3"), sub.join("b.FlAc"), sub.join("封面.jpg")];
+        for f in &files {
+            fs::write(f, []).unwrap();
+        }
+        let found = scan_folder(root.clone());
+        for f in &files {
+            fs::remove_file(f).unwrap();
+        }
+        fs::remove_dir(sub).unwrap();
+        fs::remove_dir(root).unwrap();
+        assert_eq!(found, files[..2]);
+        #[cfg(windows)]
+        assert_eq!(path_key(Path::new("A.MP3")), path_key(Path::new("a.mp3")));
+    }
 }

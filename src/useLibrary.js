@@ -65,6 +65,19 @@ export function useLibrary(
       if (version !== sequence.current) return;
       retries.current = 0;
       let db = { ...emptyLibrary(), ...saved };
+      if (key === "local") {
+        const real = (id) => !/^mint-[0-5]$/.test(id);
+        db.tracks = db.tracks.filter((t) => real(t.id));
+        db.history = db.history.filter(real);
+        db.liked = db.liked.filter(real);
+        db.playlists = db.playlists.map((p) => ({
+          ...p,
+          ids: (p.ids || []).filter(real),
+        }));
+        db.listenStats = Object.fromEntries(
+          Object.entries(db.listenStats || {}).filter(([id]) => real(id)),
+        );
+      }
       const pending = edits.current.splice(0);
       for (const edit of pending) db = edit(db);
       latest.current = db;

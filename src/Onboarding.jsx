@@ -1,159 +1,53 @@
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Headphones,
-  Pause,
-  Play,
-  SkipBack,
-  SkipForward,
-  Check,
-  Scan,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, Headphones, Check, Scan } from "lucide-react";
 import {
   Appearance,
   Language,
   PlaybackSettings,
-  Art,
   Brand,
   WindowButtons,
   useUI,
   Dialog,
 } from "./ui";
 import { GuideScene } from "./GuideScene";
-import { sessionMedia } from "./sessionMedia.mjs";
 import { Picker } from "./Picker";
 import { Toggle } from "./ui";
-import { originals } from "./core.mjs";
-import { playOutput, detachOutput } from "./audioOutput";
 import { About } from "./About";
 import { GuideAccounts } from "./GuideAccounts";
 import { desktop } from "./platform";
 
 function Preview({ step }) {
   const { t, prefs, sourceLabel } = useUI();
-  const audio = useRef(null),
-    [playing, setPlaying] = useState(false),
-    [progress, setProgress] = useState(0),
-    [song, setSong] = useState(0);
-  const playingRef = useRef(false);
-  useEffect(() => {
-    audio.current.volume = prefs.volume;
-    audio.current.playbackRate = prefs.speed;
-    audio.current.defaultPlaybackRate = prefs.speed;
-  }, [prefs.volume, prefs.speed]);
-  useEffect(() => {
-    const el = audio.current;
-    let active = true;
-    sessionMedia(originals[song].url).then((url) => {
-      if (!active) return;
-      el.src = url;
-      if (playingRef.current)
-        playOutput(el).catch(() => {
-          playingRef.current = false;
-          setPlaying(false);
-        });
-    });
-    return () => {
-      active = false;
-    };
-  }, [song]);
-  useEffect(() => {
-    const el = audio.current;
-    return () => {
-      el.pause();
-      detachOutput(el);
-    };
-  }, []);
-  const change = (delta) => {
-    const index = (song + delta + originals.length) % originals.length;
-    setSong(index);
-    setProgress(0);
-    playingRef.current = playing;
-  };
+  const label = {
+    cover: t("封面模式", "Cover"),
+    vinyl: t("黑胶模式", "Vinyl"),
+    focus: t("纯歌词模式", "Lyrics only"),
+    stage: t("歌词舞台", "Stage"),
+  }[prefs.playerStyle];
   return (
-    <div
-      className="demo-wrap"
-      data-layout={prefs.playerStyle}
-      data-playing={playing}
-    >
-      <div className="demo">
-        <audio
-          ref={audio}
-          onEnded={() => {
-            playingRef.current = false;
-            setPlaying(false);
-          }}
-          onPlay={() => {
-            playingRef.current = true;
-            setPlaying(true);
-          }}
-          onPause={() => setPlaying(false)}
-          onTimeUpdate={(e) =>
-            setProgress(e.target.currentTime / (e.target.duration || 1))
-          }
-        />
+    <div className="demo-wrap" data-layout={prefs.playerStyle}>
+      <div className="demo guide-visual">
         <div className="demo-title">
           <Headphones size={17} />
-          {step === 3 ? sourceLabel(prefs.source) : t("试听", "Preview")}
+          {t("外观预览", "Appearance")}
         </div>
-        <div className="guide-sleeve" key={song}>
+        <div className="guide-sleeve">
           <div className="guide-disc">
-            <Art track={originals[song]} />
+            <img src="/mint.png" className="art" alt="" />
           </div>
-          <Art track={originals[song]} className="guide-jacket" />
+          <img src="/stage-art/mist.jpg" alt="" className="guide-jacket art" />
           {prefs.playerStyle === "stage" && (
             <div className="guide-stage">
-              <span>{originals[song].title}</span>
-              <i>Mint Sessions</i>
+              <span>{label}</span>
             </div>
           )}
         </div>
-        <strong>{originals[song].title}</strong>
-        <small>Mint Sessions</small>
-        <input
-          type="range"
-          className="demo-progress"
-          min="0"
-          max="1"
-          step=".001"
-          aria-label={t("试听进度", "Preview position")}
-          style={{ "--played": progress * 100 + "%" }}
-          value={progress}
-          onChange={(e) => {
-            if (audio.current.duration)
-              audio.current.currentTime =
-                audio.current.duration * +e.target.value;
-          }}
-        />
-        <div className="controls">
-          <button
-            aria-label={t("上一首", "Previous")}
-            onClick={() => change(-1)}
-          >
-            <SkipBack />
-          </button>
-          <button
-            className="play"
-            aria-label={t("试听或暂停", "Play or pause preview")}
-            onClick={() =>
-              playing
-                ? ((playingRef.current = false), audio.current.pause())
-                : playOutput(audio.current).catch(() => setPlaying(false))
-            }
-          >
-            {playing ? <Pause /> : <Play />}
-          </button>
-          <button aria-label={t("下一首", "Next")} onClick={() => change(1)}>
-            <SkipForward />
-          </button>
-        </div>
-        {prefs.compact && (
-          <div className="sample-row">
-            <Art track={originals[(song + 1) % 6]} />
-            {originals[(song + 1) % 6].title}
-          </div>
-        )}
+        <strong>{step === 3 ? sourceLabel(prefs.source) : label}</strong>
+        <small>
+          {step === 3
+            ? prefs.speed + "× · " + Math.round(prefs.volume * 100) + "%"
+            : t("薄荷音乐", "Mint Music")}
+        </small>
       </div>
     </div>
   );
@@ -180,6 +74,7 @@ export function Release({ zoom }) {
 export function Onboarding({ finish, replay }) {
   const { t, reduced, prefs, update, sourceLabel } = useUI();
   const [account, setAccount] = useState(null);
+  const [guest, setGuest] = useState(false);
   const [step, setStep] = useState(0),
     [zoom, setZoom] = useState(false);
   const scope = useRef(null),
@@ -188,7 +83,10 @@ export function Onboarding({ finish, replay }) {
   function visit(index) {
     if (ending.current || index === step) return;
     direction.current = index >= step ? 1 : -1;
-    if (index === 4) setAccount(null);
+    if (index === 4) {
+      setGuest(false);
+      setAccount(null);
+    }
     setStep(index);
   }
   const layouts = [
@@ -283,6 +181,13 @@ export function Onboarding({ finish, replay }) {
     ending.current = true;
     setStep(6);
     await new Promise((resolve) => setTimeout(resolve, reduced ? 1600 : 3000));
+    if (guest)
+      update({
+        guestMode: true,
+        source: "local",
+        sourceBeforeGuest: prefs.source,
+      });
+    else if (account) update({ guestMode: false, sourceBeforeGuest: null });
     finish();
   }
   return (
@@ -420,8 +325,8 @@ export function Onboarding({ finish, replay }) {
                           "Connect your music services to sync your likes and playlists, or link them later in Settings.",
                         )
                       : t(
-                          "使用薄荷账号同步收藏与歌单。登录后，就能直接关联常用的音乐平台。",
-                          "Sign in to sync your favorites and playlists. Then you can link your music services.",
+                          "登录后可关联音乐平台、同步歌单。游客仅可使用本地音乐，稍后也能登录。",
+                          "Sign in to link services and sync playlists, or continue as a guest for local music only.",
                         )}
                   </p>
                 ) : (
@@ -439,7 +344,7 @@ export function Onboarding({ finish, replay }) {
                         }
                       </button>
                       <button onClick={() => visit(3)}>
-                        {sourceLabel(prefs.source)}
+                        {sourceLabel(guest ? "local" : prefs.source)}
                       </button>
                     </div>
                   </>
@@ -447,7 +352,13 @@ export function Onboarding({ finish, replay }) {
               </div>
             </div>
             {step === 4 ? (
-              <GuideAccounts onVerified={setAccount} />
+              <GuideAccounts
+                onVerified={setAccount}
+                onGuest={() => {
+                  setGuest(true);
+                  visit(5);
+                }}
+              />
             ) : step === 5 ? (
               <Release zoom={() => setZoom(true)} />
             ) : (
@@ -491,7 +402,7 @@ export function Onboarding({ finish, replay }) {
           className="zoom"
           onClose={() => setZoom(false)}
         >
-          <img src="/art/desktop.webp" alt="Mint Music 2.3.9" />
+          <img src="/art/desktop.webp" alt="Mint Music 2.3.10" />
         </Dialog>
       )}
     </main>

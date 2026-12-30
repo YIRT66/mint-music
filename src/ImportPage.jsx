@@ -39,12 +39,14 @@ export function ImportPage({
   notify,
   openImported,
   pick,
+  pickFolder,
+  guest,
 }) {
   const { t, prefs, sourceLabel } = useUI();
   const online = Object.keys(sources).slice(1);
   const linked = (id) =>
     statuses.some((s) => s.id === id && (s.authenticated ?? s.connected));
-  const [mode, setMode] = useState("platform"),
+  const [mode, setMode] = useState(guest ? "file" : "platform"),
     [provider, setProvider] = useState(
       initialProvider ||
         (prefs.source === "local"
@@ -143,6 +145,8 @@ export function ImportPage({
             );
           }
           if (job !== version.current) return;
+          if (r.stale)
+            batch.warnings.push(sheet.name + " · 使用最近一次成功读取的歌单");
           collectList(
             batch,
             asLiked ? { ...sheet, kind: "liked" } : sheet,
@@ -255,16 +259,18 @@ export function ImportPage({
           ["platform", t("平台曲库", "Music services")],
           ["file", t("从文件导入", "Import file")],
           ["manage", t("我的歌单", "My playlists")],
-        ].map(([key, label]) => (
-          <button
-            key={key}
-            disabled={busy}
-            aria-pressed={mode === key}
-            onClick={() => setMode(key)}
-          >
-            {label}
-          </button>
-        ))}
+        ]
+          .filter(([key]) => !guest || key !== "platform")
+          .map(([key, label]) => (
+            <button
+              key={key}
+              disabled={busy}
+              aria-pressed={mode === key}
+              onClick={() => setMode(key)}
+            >
+              {label}
+            </button>
+          ))}
       </SlidingGroup>
       {mode === "platform" ? (
         <>
@@ -558,6 +564,12 @@ export function ImportPage({
               <button className="secondary" onClick={pick}>
                 <FolderOpen size={17} />
                 {t("导入本地音乐", "Add local music")}
+              </button>
+            )}
+            {prefs.source === "local" && (
+              <button className="secondary" onClick={pickFolder}>
+                <FolderOpen size={17} />
+                {t("导入文件夹", "Import folder")}
               </button>
             )}
           </div>

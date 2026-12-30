@@ -9,11 +9,12 @@ import {
   warmTrack,
   focusPlayback,
   invalidateStream,
+  playbackSource,
 } from "./cache";
 import { attachOutput, detachOutput } from "./audioOutput";
 import { desktop } from "./platform";
 import { biliRequest } from "./bili.mjs";
-import { sourceOf, nextIndex, load, save, originals } from "./core.mjs";
+import { sourceOf, nextIndex, load, save, emptyTrack } from "./core.mjs";
 
 // WebView2 的 play() 在音频节点迟迟没有返回首包时可能一直挂起。
 async function startStream(audio, signal, timeout, t) {
@@ -54,12 +55,20 @@ export function usePlayer({
     return el;
   });
   const [visual, setVisual] = useState(null);
-  const [current, setCurrent] = useState(originals[0]),
-    [queue, setQueue] = useState(originals),
+  const [current, setCurrent] = useState(emptyTrack),
+    [queue, setQueue] = useState([]),
     [busy, setBusy] = useState(false),
     [playing, setPlaying] = useState(false),
     [problem, setProblem] = useState(""),
-    [radio, setRadio] = useState(false);
+    [radio, setRadio] = useState(false),
+    [audibleTrack, setAudibleTrack] = useState(null);
+  const [radioOrder, updateOrder] = useState("list");
+  const orderRef = useRef("list");
+  function setRadioOrder(order) {
+    orderRef.current = order;
+    updateOrder(order);
+  }
+  const mode = radio ? radioOrder : prefs.mode;
   const seq = useRef(0),
     starting = useRef(null),
     recorded = useRef(false),
@@ -67,15 +76,27 @@ export function usePlayer({
     back = useRef([]),
     restored = useRef("");
   const queueRef = useRef(queue),
-    streamTrack = useRef(null);
+    streamTrack = useRef(null),
+    shufflePlan = useRef(null);
   useEffect(() => {
-    if (!playing || sourceOf(current) === "local") return;
+    if (!playing) return;
     const index = queue.findIndex((t) => t.id === current.id);
+    const shuffled = !radio && mode === "shuffle";
+    if (shuffled && queue.length > 1 && index >= 0) {
+      const plan = shufflePlan.current;
+      if (plan?.queue !== queue || plan.current !== current.id) {
+        shufflePlan.current = {
+          queue,
+          current: current.id,
+          next: nextIndex("shuffle", queue.length, index, 1),
+        };
+      }
+    } else shufflePlan.current = null;
     let timer,
       stopped = false,
       i = 0;
     const count =
-      prefs.preload && prefs.mode !== "one"
+      prefs.preload && mode !== "one"
         ? Math.min(queue.length - 1, prefs.preloadCount || 3, 5)
         : 0;
     async function fill() {
@@ -87,21 +108,21 @@ export function usePlayer({
       )
         return;
       if (audio.readyState < 3 || starting.current) {
-        timer = setTimeout(fill, 750);
+        timer = setTimeout(fill, 300);
         return;
       }
       if (!i && prefs.preloadAudio)
         storeAudio(streamTrack.current || preferred(current, prefs));
       if (i >= count) return;
-      const next = queue[(index + ++i) % queue.length];
-      if (next)
-        await warmTrack(
-          preferred(next, prefs),
-          prefs.preloadAudio && prefs.mode !== "shuffle",
-        );
-      if (!stopped && i < count) timer = setTimeout(fill, 900);
+      const next =
+        queue[
+          shuffled ? shufflePlan.current?.next : (index + i + 1) % queue.length
+        ];
+      i++;
+      if (next) await warmTrack(preferred(next, prefs), prefs.preloadAudio);
+      if (!stopped && !shuffled && i < count) timer = setTimeout(fill, 450);
     }
-    timer = setTimeout(fill, 900);
+    timer = setTimeout(fill, 300);
     return () => {
       stopped = true;
       clearTimeout(timer);
@@ -110,7 +131,8 @@ export function usePlayer({
     playing,
     queue,
     current,
-    prefs.mode,
+    mode,
+    radio,
     prefs.preload,
     prefs.preloadAudio,
     prefs.preloadCount,
@@ -285,7 +307,13 @@ export function usePlayer({
   }, [audio, current, scope, prefs.resume]);
 
   async function play(track, list, isRadio = false, fromHistory = false) {
-    if (!track) return;
+    if (!track?.id) return;
+    if (prefs.guestMode && sourceOf(track) !== "local") {
+      notify(t("请先登录薄荷音乐", "Sign in to play online music"));
+      return;
+    }
+    if (prefs.guestMode && list)
+      list = list.filter((row) => sourceOf(row) === "local");
     const version = ++seq.current;
     starting.current?.abort();
     const controller = new AbortController();
@@ -312,11 +340,13 @@ export function usePlayer({
     audio.removeAttribute("src");
     audio.load();
     setCurrent(track);
+    setAudibleTrack(null);
     setVisual(null);
     setPlaying(false);
     setProblem("");
     setBusy(true);
     setRadio(isRadio);
+    if (!isRadio) setRadioOrder("list");
     const nextQueue = list || queueRef.current;
     changeQueue(
       nextQueue.some((x) => x.id === track.id)
@@ -326,22 +356,46 @@ export function usePlayer({
     try {
       const local = sourceOf(track) === "local",
         bili = sourceOf(track) === "bilibili";
-      await attachOutput(audio);
-      if (version !== seq.current) return;
-      const stream = bili
-        ? await biliRequest("play", track.bvid, track.part || 1)
-        : null;
-      if (stream && version === seq.current)
-        setVisual({ ...stream, id: track.id });
-      const choices = await alternatives(
-        track,
-        statuses,
-        prefs,
-        searchPage,
-        controller.signal,
-      );
-      if (version !== seq.current) return;
       const original = selected;
+      // 声卡、原音源和会员匹配并行，任一请求被切歌取消后都不会接管新歌曲。
+      const primary = (
+        bili
+          ? biliRequest("play", track.bvid, track.part || 1)
+          : playable(original, false, controller.signal)
+      ).then(
+        (value) => ({ value }),
+        (error) => ({ error }),
+      );
+      const lookup = new AbortController();
+      const signal = AbortSignal.any([controller.signal, lookup.signal]);
+      const matches = alternatives(track, statuses, prefs, searchPage, signal);
+      // 已有有效地址时只给会员搜索一个短暂的优先窗口。原音源失败仍等完整搜索。
+      const ready = primary.then(async (result) => {
+        if (result.error) return matches;
+        if (!signal.aborted)
+          await new Promise((resolve) => {
+            const done = () => {
+              clearTimeout(timer);
+              resolve();
+            };
+            const timer = setTimeout(done, 180);
+            signal.addEventListener("abort", done, { once: true });
+          });
+        return [];
+      });
+      const [, choices] = await Promise.all([
+        attachOutput(audio),
+        Promise.race([matches, ready]).finally(() => lookup.abort()),
+      ]);
+      if (version !== seq.current) return;
+      let stream = null;
+      if (bili) {
+        const result = await primary;
+        if (version !== seq.current) return;
+        if (result.error) throw result.error;
+        stream = result.value;
+        setVisual({ ...stream, id: track.id });
+      }
       for (let attempt = 0; attempt < choices.length + 2; attempt++) {
         const n = Math.max(0, attempt - choices.length);
         const candidate = attempt < choices.length;
@@ -353,9 +407,19 @@ export function usePlayer({
         }
         let receivedStream = false;
         try {
-          const url = stream
-            ? stream.audios?.[n] || stream.audio
-            : await playable(selected, n > 0, controller.signal);
+          let url;
+          if (stream) url = stream.audios?.[n] || stream.audio;
+          else if (!candidate && !n) {
+            const result = await primary;
+            if (
+              result.error &&
+              !(choices.length && result.error.name === "AbortError")
+            )
+              throw result.error;
+            url =
+              result.value ||
+              (await playable(selected, false, controller.signal));
+          } else url = await playable(selected, n > 0, controller.signal);
           if (version !== seq.current) return;
           if (!url) throw Error(t("没有可用的播放地址", "No playable stream"));
           audio.src = url;
@@ -369,7 +433,15 @@ export function usePlayer({
             await startStream(audio, controller.signal, n ? 15000 : 10000, t);
           if (version !== seq.current) return;
           setProblem("");
-          if (candidate)
+          const audible =
+            local || bili ? selected : playbackSource(selected, url);
+          setAudibleTrack(audible);
+          if (sourceOf(audible) !== sourceOf(selected)) {
+            notify(
+              t("正在播放同版本 · ", "Playing matching version · ") +
+                sources[sourceOf(audible)],
+            );
+          } else if (candidate)
             notify(
               t("正在使用会员音源 · ", "Using membership · ") +
                 sources[sourceOf(selected)],
@@ -426,6 +498,10 @@ export function usePlayer({
     }
   }
   function toggle() {
+    if (!current.id) {
+      if (available?.length) play(available[0], available);
+      return;
+    }
     if (playing) {
       audio.pause();
       return;
@@ -436,13 +512,14 @@ export function usePlayer({
   }
   async function skip(delta, ended = false) {
     const list = queueRef.current;
-    if (ended && prefs.mode === "one") {
+    if (!list.length) return;
+    if (ended && mode === "one") {
       audio.currentTime = 0;
       audio.play().catch((e) => setProblem(e.message));
       return;
     }
     const i = list.findIndex((x) => x.id === current.id);
-    if (delta < 0 && prefs.mode === "shuffle") {
+    if (delta < 0 && !radio && mode === "shuffle") {
       const prior = list.find((x) => x.id === back.current.at(-1));
       if (prior) {
         back.current.pop();
@@ -467,7 +544,15 @@ export function usePlayer({
       return;
     }
     play(
-      list[nextIndex(radio ? "list" : prefs.mode, list.length, i, delta)],
+      list[
+        !radio &&
+        prefs.mode === "shuffle" &&
+        delta > 0 &&
+        shufflePlan.current?.queue === list &&
+        shufflePlan.current.current === current.id
+          ? shufflePlan.current.next
+          : nextIndex(radio ? "list" : prefs.mode, list.length, i, delta)
+      ],
       list,
       radio,
     );
@@ -499,9 +584,11 @@ export function usePlayer({
     setProblem("");
     setPlaying(false);
     setRadio(false);
+    setRadioOrder("list");
     setVisual(null);
-    setCurrent(originals[0]);
-    changeQueue(originals);
+    setCurrent(emptyTrack);
+    setAudibleTrack(null);
+    changeQueue([]);
     back.current = [];
     saved.current = null;
   }
@@ -514,6 +601,10 @@ export function usePlayer({
     busy,
     problem,
     radio,
+    audibleTrack,
+    radioOrder,
+    orderRef,
+    setRadioOrder,
     play,
     skip,
     toggle,

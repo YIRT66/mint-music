@@ -1,3 +1,4 @@
+import { BiliFavorites } from "./BiliFavorites";
 import { SlidingGroup } from "./SlidingGroup";
 import { useEffect, useState, useRef, useMemo } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -37,12 +38,33 @@ const videoLength = (seconds) =>
 
 // “只听”会释放视频元素。回到画面时优先沿用刚才已经解码成功的线路。
 const workingPicture = new WeakMap();
+const qualityName = (v) =>
+  ({
+    127: "8K",
+    126: "杜比视界",
+    125: "HDR",
+    120: "4K",
+    116: "1080P 60",
+    112: "1080P+",
+    80: "1080P",
+    74: "720P 60",
+    64: "720P",
+    32: "480P",
+    16: "360P",
+  })[v?.id] || (v?.height ? v.height + "P" : "");
+function supportedPictures(rows = []) {
+  const probe = document.createElement("video");
+  return rows.filter(
+    (v) =>
+      !v.codecs || probe.canPlayType('video/mp4; codecs="' + v.codecs + '"'),
+  );
+}
 function Picture({ player, openSite }) {
   const { t } = useUI();
   const { audio, visual, current, playing } = player;
   const [pictures, setPictures] = useState(() => {
     const last = workingPicture.get(visual);
-    const choices = visual?.pictures || [];
+    const choices = supportedPictures(visual?.pictures);
     return last
       ? [last, ...choices.filter((v) => v.url !== last.url)]
       : choices;
@@ -52,6 +74,7 @@ function Picture({ player, openSite }) {
     [failed, fail] = useState(false),
     [wide, setWide] = useState(false),
     [loading, setLoading] = useState(true);
+  const [menu, showMenu] = useState(false);
   const stage = useRef(),
     video = useRef();
   const initialPictures = useRef(pictures);
@@ -64,8 +87,9 @@ function Picture({ player, openSite }) {
     biliRequest("play", current.bvid, current.part || 1, true)
       .then((next) => {
         if (!active) return;
-        if (!next.pictures?.length) return fail(true);
-        setPictures(next.pictures);
+        const fresh = supportedPictures(next.pictures);
+        if (!fresh.length) return fail(true);
+        setPictures(fresh);
         changeQuality(0);
       })
       .catch(() => {
@@ -191,7 +215,56 @@ function Picture({ player, openSite }) {
               }}
               aria-label={t("视频进度", "Video progress")}
             />
-            {choice?.height > 0 && <small>{choice.height}P</small>}
+            {choice && (
+              <div
+                className="bili-quality"
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    showMenu(false);
+                    e.stopPropagation();
+                  }
+                }}
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget))
+                    showMenu(false);
+                }}
+              >
+                <button
+                  type="button"
+                  aria-label={t("视频画质", "Video quality")}
+                  aria-expanded={menu}
+                  onClick={() => showMenu(!menu)}
+                >
+                  {qualityName(choice)} <ChevronDown size={13} />
+                </button>
+                {menu && (
+                  <div className="bili-quality-list">
+                    {pictures.map(
+                      (v, i) =>
+                        pictures.findIndex(
+                          (x) => qualityName(x) === qualityName(v),
+                        ) === i && (
+                          <button
+                            key={i}
+                            aria-pressed={
+                              qualityName(choice) === qualityName(v)
+                            }
+                            onClick={() => {
+                              showMenu(false);
+                              if (i !== quality) {
+                                setLoading(true);
+                                changeQuality(i);
+                              }
+                            }}
+                          >
+                            {qualityName(v)}
+                          </button>
+                        ),
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             {document.pictureInPictureEnabled && (
               <Icon
                 label={t("画中画", "Picture in picture")}
@@ -512,18 +585,26 @@ export function BiliPage({
   const history = db.history.map((id) => archive.get(id)).filter(Boolean);
   const favorites = db.liked.map((id) => archive.get(id)).filter(Boolean);
   const items =
-    tab === "liked" ? favorites : tab === "recent" ? history : results;
+    tab === "folders"
+      ? []
+      : tab === "liked"
+        ? favorites
+        : tab === "recent"
+          ? history
+          : results;
   const url = parseBili(term);
   const canReturn = previous?.page === "bili" && !previous.stage;
   const returnLabel = !canReturn
     ? t("返回 B 站首页", "Bilibili home")
-    : previous.view.tab === "liked"
-      ? t("返回我的收藏", "Back to saved")
-      : previous.view.tab === "recent"
-        ? t("返回最近播放", "Back to history")
-        : previous.data
-          ? t("返回搜索结果", "Back to results")
-          : t("返回 B 站首页", "Bilibili home");
+    : previous.view.tab === "folders"
+      ? t("返回 B 站收藏夹", "Back to folders")
+      : previous.view.tab === "liked"
+        ? t("返回我的收藏", "Back to saved")
+        : previous.view.tab === "recent"
+          ? t("返回最近播放", "Back to history")
+          : previous.data
+            ? t("返回搜索结果", "Back to results")
+            : t("返回 B 站首页", "Bilibili home");
   // 每条浏览记录只保留页面数据，不保存音频地址。返回时不重复加载或抢播放。
   useEffect(() => {
     Object.assign(view, { tab, results, more, page, opened: opened.current });
@@ -611,6 +692,78 @@ export function BiliPage({
     }
     select(key);
   };
+  const renderVideos = (items) => (
+    <div className="bili-grid">
+      {items.map((track) => {
+        const liked = db.liked.includes(track.id),
+          now = track.id === player.current.id;
+        return (
+          <article
+            className={"bili-card" + (now ? " current" : "")}
+            key={track.id}
+          >
+            <button
+              className="bili-thumb"
+              onClick={() => play(track, true, items)}
+              aria-label={t("看视频 ", "Watch ") + track.title}
+            >
+              <img
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                src={track.cover || "/art/album-1.webp"}
+                alt=""
+                onError={(e) => {
+                  if (!e.target.src.endsWith("/art/album-1.webp"))
+                    e.target.src = "/art/album-1.webp";
+                }}
+              />
+              <span>
+                <Play size={21} fill="currentColor" />
+              </span>
+              {track.duration > 0 && <time>{videoLength(track.duration)}</time>}
+            </button>
+            <div className="bili-card-title">
+              <button
+                title={track.title}
+                onClick={() => play(track, true, items)}
+              >
+                {track.title}
+              </button>
+            </div>
+            <div className="bili-card-meta">
+              <span>{track.artist || track.bvid}</span>
+              <Icon
+                label={t("只听 ", "Listen to ") + track.title}
+                onClick={() => play(track, false, items)}
+              >
+                <Headphones />
+              </Icon>
+              <Icon
+                label={t("加入队列 ", "Queue ") + track.title}
+                disabled={now}
+                onClick={() => {
+                  player.enqueue(track, false);
+                  notify(t("已加入播放队列", "Added to queue"));
+                }}
+              >
+                <ListPlus />
+              </Icon>
+              <Icon
+                className={liked ? "love" : ""}
+                label={
+                  (liked ? t("取消收藏 ", "Unsave ") : t("收藏 ", "Save ")) +
+                  track.title
+                }
+                onClick={() => like(track)}
+              >
+                <Heart fill={liked ? "currentColor" : "none"} />
+              </Icon>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
   const showError = error && tab === "music";
   return (
     <div className="bili-content">
@@ -669,6 +822,7 @@ export function BiliPage({
             {!stage &&
               [
                 ["music", t("音乐精选", "Music")],
+                ["folders", t("B 站收藏夹", "Bilibili folders")],
                 ["liked", t("我的收藏", "Saved")],
                 ["recent", t("最近播放", "History")],
               ].map(([id, label]) => (
@@ -715,94 +869,29 @@ export function BiliPage({
               ))}
             </div>
           ) : null}
-          {!items.length && !showError && (!busy || tab !== "music") && (
-            <div className="empty">
-              {tab === "liked"
-                ? t(
-                    "点视频旁的爱心，收藏到这台电脑",
-                    "Use the heart to save a video here",
-                  )
-                : tab === "recent"
+          {tab !== "folders" &&
+            !items.length &&
+            !showError &&
+            (!busy || tab !== "music") && (
+              <div className="empty">
+                {tab === "liked"
                   ? t(
-                      "听过和看过的视频会显示在这里",
-                      "Your watch and listening history will appear here",
+                      "点视频旁的爱心，收藏到这台电脑",
+                      "Use the heart to save a video here",
                     )
-                  : t("没有找到视频，试试其他关键词", "Try another search")}
-            </div>
+                  : tab === "recent"
+                    ? t(
+                        "听过和看过的视频会显示在这里",
+                        "Your watch and listening history will appear here",
+                      )
+                    : t("没有找到视频，试试其他关键词", "Try another search")}
+              </div>
+            )}
+          {tab === "folders" ? (
+            <BiliFavorites view={view} play={play} render={renderVideos} />
+          ) : (
+            renderVideos(items)
           )}
-          <div className="bili-grid">
-            {items.map((track) => {
-              const liked = db.liked.includes(track.id),
-                now = track.id === player.current.id;
-              return (
-                <article
-                  className={"bili-card" + (now ? " current" : "")}
-                  key={track.id}
-                >
-                  <button
-                    className="bili-thumb"
-                    onClick={() => play(track, true)}
-                    aria-label={t("看视频 ", "Watch ") + track.title}
-                  >
-                    <img
-                      loading="lazy"
-                      referrerPolicy="no-referrer"
-                      src={track.cover || "/art/album-1.webp"}
-                      alt=""
-                      onError={(e) => {
-                        if (!e.target.src.endsWith("/art/album-1.webp"))
-                          e.target.src = "/art/album-1.webp";
-                      }}
-                    />
-                    <span>
-                      <Play size={21} fill="currentColor" />
-                    </span>
-                    {track.duration > 0 && (
-                      <time>{videoLength(track.duration)}</time>
-                    )}
-                  </button>
-                  <div className="bili-card-title">
-                    <button
-                      title={track.title}
-                      onClick={() => play(track, true)}
-                    >
-                      {track.title}
-                    </button>
-                  </div>
-                  <div className="bili-card-meta">
-                    <span>{track.artist || track.bvid}</span>
-                    <Icon
-                      label={t("只听 ", "Listen to ") + track.title}
-                      onClick={() => play(track, false)}
-                    >
-                      <Headphones />
-                    </Icon>
-                    <Icon
-                      label={t("加入队列 ", "Queue ") + track.title}
-                      disabled={now}
-                      onClick={() => {
-                        player.enqueue(track, false);
-                        notify(t("已加入播放队列", "Added to queue"));
-                      }}
-                    >
-                      <ListPlus />
-                    </Icon>
-                    <Icon
-                      className={liked ? "love" : ""}
-                      label={
-                        (liked
-                          ? t("取消收藏 ", "Unsave ")
-                          : t("收藏 ", "Save ")) + track.title
-                      }
-                      onClick={() => like(track)}
-                    >
-                      <Heart fill={liked ? "currentColor" : "none"} />
-                    </Icon>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
           {more && tab === "music" && !url && (
             <button
               className="secondary bili-more"

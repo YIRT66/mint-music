@@ -2,6 +2,7 @@ use crate::streams::Streams;
 use reqwest::{RequestBuilder, Url};
 use scraper::{Html, Selector};
 use serde_json::{json, Value};
+use tauri::Manager;
 const HOME: &str = "https://www.bilibili.com/";
 fn valid_id(id: &str) -> bool {
     (id.len() == 12 && id.starts_with("BV") && id.bytes().all(|b| b.is_ascii_alphanumeric()))
@@ -33,6 +34,7 @@ async fn data(call: RequestBuilder) -> Result<Value, String> {
         .map_err(|_| "哔哩哔哩返回了验证页，请稍后尝试或使用站内播放")?;
     if doc["code"] != 0 || doc["data"].is_null() {
         return Err(match doc["code"].as_i64() {
+            Some(-101) => "B 站登录已失效，请重新登录",
             Some(-404) => "视频不存在或已下架",
             Some(-352 | -412) => "哔哩哔哩需要验证，请在站内打开",
             _ => "该内容暂不可用，请在哔哩哔哩查看权限",
@@ -182,21 +184,194 @@ fn stream_urls(item: &Value) -> Vec<&str> {
     urls.dedup();
     urls
 }
-async fn play(state: &Streams, id: &str, part: u32) -> Result<Value, String> {
+// 使用独立的官网窗口完成登录，按薄荷账号隔离浏览器数据。
+// 会话只用于 api.bilibili.com 上的固定接口，不进入 React、媒体转发或薄荷服务器。
+fn official(url: &Url) -> bool {
+    url.scheme() == "https"
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.port().is_none()
+        && url
+            .domain()
+            .is_some_and(|h| h == "bilibili.com" || h.ends_with(".bilibili.com"))
+}
+fn browser(
+    app: &tauri::AppHandle,
+    owner: &str,
+    login: bool,
+) -> Result<Option<tauri::WebviewWindow>, String> {
+    let label = format!("music-site-bili-{owner}");
+    let dir = crate::data_directory(app)
+        .map_err(|_| "无法打开用户目录")?
+        .join("music-sites")
+        .join(owner)
+        .join("bilibili");
+    if let Some(site) = app.get_webview_window(&label) {
+        return Ok(Some(site));
+    }
+    if !login && !dir.exists() {
+        return Ok(None);
+    }
+    std::fs::create_dir_all(&dir).map_err(|_| "无法创建 B 站登录目录")?;
+    let blank = Url::parse("about:blank").unwrap();
+    let site = tauri::WebviewWindowBuilder::new(app, &label, tauri::WebviewUrl::External(blank))
+        .title("哔哩哔哩 · 官网登录")
+        .inner_size(1050., 760.)
+        .center()
+        .data_directory(dir)
+        .visible(false)
+        .on_download(|_, _| false)
+        .on_navigation(|url| url.as_str() == "about:blank" || official(url))
+        .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+        .build()
+        .map_err(|_| "无法创建 B 站登录窗口")?;
+    Ok(Some(site))
+}
+fn api_request(
+    state: &Streams,
+    path: &str,
+    session: &Option<reqwest::header::HeaderValue>,
+) -> RequestBuilder {
+    let req = state.http.get(format!("https://api.bilibili.com{path}"));
+    if let Some(value) = session {
+        req.header(reqwest::header::COOKIE, value.clone())
+    } else {
+        req
+    }
+}
+fn session_cookie(
+    site: &tauri::WebviewWindow,
+) -> Result<Option<reqwest::header::HeaderValue>, String> {
+    let cookies = site
+        .cookies_for_url(Url::parse("https://api.bilibili.com/").unwrap())
+        .map_err(|_| "无法读取 B 站登录状态")?;
+    let Some(session) = cookies
+        .iter()
+        .find(|v| v.name() == "SESSDATA" && !v.value().is_empty())
+    else {
+        return Ok(None);
+    };
+    let mut value =
+        reqwest::header::HeaderValue::from_str(&format!("SESSDATA={}", session.value()))
+            .map_err(|_| "B 站登录已失效")?;
+    value.set_sensitive(true);
+    Ok(Some(value))
+}
+fn favorite_rows(d: &Value) -> Value {
+    let rows:Vec<_>=d["medias"].as_array().into_iter().flatten().filter_map(|item|{
+        let id=item["bvid"].as_str().filter(|s|valid_id(s))?;
+        if item["type"].as_u64().unwrap_or(2)!=2 || item["attr"].as_u64().unwrap_or(0)&1!=0 || item["title"]=="已失效视频" {return None;}
+        Some(json!({"bvid":id,"title":item["title"],"artist":item["upper"]["name"],"cover":image(item["cover"].as_str().unwrap_or("")),"duration":item["duration"]}))
+    }).collect();
+    json!({"items":rows,"more":d["has_more"]==true || d["has_more"]==1})
+}
+async fn account_action(
+    app: &tauri::AppHandle,
+    state: &Streams,
+    owner: &str,
+    action: &str,
+    query: &str,
+    page: u32,
+) -> Result<Value, String> {
+    let Some(site) = browser(app, owner, action == "login")? else {
+        return if action == "account" || action == "logout" {
+            Ok(json!({"signed":false}))
+        } else {
+            Err("请先登录哔哩哔哩".into())
+        };
+    };
+    if action == "login" {
+        site.navigate(Url::parse("https://passport.bilibili.com/login").unwrap())
+            .map_err(|_| "无法打开 B 站官网")?;
+        site.show().map_err(|_| "无法显示登录窗口")?;
+        let _ = site.unminimize();
+        let _ = site.set_focus();
+        return Ok(json!({"open":true}));
+    }
+    if action == "logout" {
+        site.clear_all_browsing_data()
+            .map_err(|_| "未能清除 B 站登录，请重试")?;
+        let _ = site.destroy();
+        return Ok(json!({"signed":false}));
+    }
+    let session = session_cookie(&site)?;
+    if session.is_none() {
+        return if action == "account" {
+            Ok(json!({"signed":false,"open":site.is_visible().unwrap_or(false)}))
+        } else {
+            Err("请重新登录哔哩哔哩".into())
+        };
+    }
+    match action {
+        "account" | "folders" => {
+            let nav = data(api_request(state, "/x/web-interface/nav", &session)).await?;
+            let uid = nav["mid"]
+                .as_u64()
+                .filter(|_| nav["isLogin"] == true)
+                .ok_or("请重新登录哔哩哔哩")?;
+            if action == "account" {
+                if site.is_visible().unwrap_or(false) {
+                    let _ = site.hide();
+                    let _ = site.navigate(Url::parse("about:blank").unwrap());
+                }
+                return Ok(json!({"signed":true,"name":nav["uname"],"mid":uid.to_string()}));
+            }
+            let d = data(
+                api_request(state, "/x/v3/fav/folder/created/list-all", &session)
+                    .query(&[("up_mid", uid.to_string())]),
+            )
+            .await?;
+            Ok(Value::Array(
+                d["list"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|f| {
+                        let id = f["id"].as_u64()?;
+                        Some(
+                            json!({"id":id.to_string(),"name":f["title"],"count":f["media_count"]}),
+                        )
+                    })
+                    .collect(),
+            ))
+        }
+        "favorites"
+            if !query.is_empty()
+                && query.len() <= 20
+                && query.bytes().all(|b| b.is_ascii_digit()) =>
+        {
+            let d = data(
+                api_request(state, "/x/v3/fav/resource/list", &session).query(&[
+                    ("media_id", query),
+                    ("pn", &page.to_string()),
+                    ("ps", "20"),
+                    ("platform", "web"),
+                    ("order", "mtime"),
+                ]),
+            )
+            .await?;
+            Ok(favorite_rows(&d))
+        }
+        _ => Err("无效收藏夹".into()),
+    }
+}
+
+async fn play(
+    state: &Streams,
+    id: &str,
+    part: u32,
+    session: &Option<reqwest::header::HeaderValue>,
+) -> Result<Value, String> {
     let details = detail(state, id, part).await?;
     let video_id = details["bvid"].as_str().ok_or("无效视频编号")?;
     let cid = details["cid"].as_u64().ok_or("未获取到分集信息")?;
-    let payload = data(
-        state
-            .http
-            .get("https://api.bilibili.com/x/player/playurl")
-            .query(&[
-                ("bvid", video_id),
-                ("cid", &cid.to_string()),
-                ("fnval", "16"),
-                ("qn", "64"),
-            ]),
-    )
+    let payload = data(api_request(state, "/x/player/playurl", session).query(&[
+        ("bvid", video_id),
+        ("cid", &cid.to_string()),
+        ("fnval", "4048"),
+        ("fourk", "1"),
+        ("qn", "127"),
+    ]))
     .await?;
     if payload["is_preview"] == 1
         || payload["is_preview"] == true
@@ -223,18 +398,26 @@ async fn play(state: &Streams, id: &str, part: u32) -> Result<Value, String> {
         .into_iter()
         .flatten()
         .filter(|v| {
-            v["codecs"].as_str().is_some_and(|s| s.starts_with("avc1"))
-                && v["id"].as_u64().is_some_and(|n| n <= 64)
+            v["codecs"].as_str().is_some_and(|s| {
+                ["avc1", "hev1", "hvc1", "av01"]
+                    .iter()
+                    .any(|prefix| s.starts_with(prefix))
+            }) && v["id"].as_u64().is_some_and(|n| n > 0)
         })
         .collect();
-    picture.sort_by_key(|v| std::cmp::Reverse(v["id"].as_u64()));
+    picture.sort_by_key(|v| {
+        (
+            std::cmp::Reverse(v["id"].as_u64()),
+            !v["codecs"].as_str().unwrap_or("").starts_with("avc1"),
+        )
+    });
     let choices: Vec<_> = picture
         .into_iter()
         .filter_map(|v| {
             state
                 .offer(stream_urls(v), "video")
                 .ok()
-                .map(|url| json!({"url":url,"height":v["height"]}))
+                .map(|url| json!({"url":url,"height":v["height"],"id":v["id"],"codecs":v["codecs"],"fps":v["frameRate"]}))
         })
         .collect();
     Ok(
@@ -244,6 +427,7 @@ async fn play(state: &Streams, id: &str, part: u32) -> Result<Value, String> {
 #[tauri::command]
 pub async fn bili(
     window: tauri::WebviewWindow,
+    service: tauri::State<'_, crate::service::Service>,
     state: tauri::State<'_, Streams>,
     action: String,
     query: String,
@@ -252,10 +436,24 @@ pub async fn bili(
     if window.label() != "main" || page == 0 || page > 1000 || query.len() > 850 {
         return Err("无效的哔哩哔哩请求".into());
     }
-    match action.as_str() {
+    let owner = service.profile()?;
+    if owner == "guest" {
+        return Err("请先登录薄荷音乐".into());
+    }
+    let result = match action.as_str() {
+        "login" | "logout" | "account" | "folders" | "favorites" => {
+            account_action(window.app_handle(), &state, &owner, &action, &query, page).await
+        }
         "search" if !query.is_empty() && page <= 50 => search(&state, &query, page).await,
         "detail" => detail(&state, &query, page).await,
-        "play" => play(&state, &query, page).await,
+        "play" => {
+            let session = browser(window.app_handle(), &owner, false)?
+                .as_ref()
+                .map(session_cookie)
+                .transpose()?
+                .flatten();
+            play(&state, &query, page, &session).await
+        }
         "music" => {
             let items = data(
                 state
@@ -270,7 +468,11 @@ pub async fn bili(
             Ok(json!(rows))
         }
         _ => Err("不支持此哔哩哔哩操作".into()),
+    };
+    if service.profile()? != owner {
+        return Err("账号已切换".into());
     }
+    result
 }
 #[cfg(test)]
 mod tests {

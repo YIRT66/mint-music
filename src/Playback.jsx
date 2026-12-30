@@ -27,6 +27,8 @@ import {
   FilePlus2,
   Mic2,
   MonitorPlay,
+  MessageCircle,
+  Download,
   Orbit,
 } from "lucide-react";
 import { Icon, Art, useUI, WindowButtons } from "./ui";
@@ -79,6 +81,10 @@ export function Timeline({ audio, current }) {
   );
 }
 export function Bar({
+  commentsOpen,
+  changeRadioOrder,
+  comments,
+  download,
   player: p,
   openArtist,
   liked,
@@ -97,7 +103,9 @@ export function Bar({
     one: [Repeat1, t("单曲循环", "Repeat one")],
     shuffle: [Shuffle, t("随机播放", "Shuffle")],
   };
-  const [Mode, modeLabel] = modes[prefs.mode];
+  const isRadio = p.radio && !p.pendingRadio && !!changeRadioOrder;
+  const mode = isRadio ? p.radioOrder : prefs.mode;
+  const [Mode, modeLabel] = modes[mode];
   const lastVolume = useRef(0.55);
   return (
     <footer className="playerbar">
@@ -117,11 +125,16 @@ export function Bar({
           <ChevronUp />
         </button>
         <div className="details">
-          <button className="now-title" title={current.title} onClick={showLyrics}>
+          <button
+            className="now-title"
+            title={current.title}
+            onClick={showLyrics}
+          >
             {current.title}
           </button>
           <button
-            className="now-artist" title={current.artist}
+            className="now-artist"
+            title={current.artist}
             disabled={!current.artist || !current.id}
             onClick={() => openArtist(current)}
           >
@@ -130,24 +143,47 @@ export function Bar({
         </div>
         <Icon
           label={liked ? t("取消喜欢", "Unlike") : t("喜欢", "Like")}
+          disabled={!current.id}
           className={liked ? "love" : ""}
           onClick={() => like(current)}
         >
           <Heart />
         </Icon>
+        {current.id &&
+          comments &&
+          current.provider !== "local" &&
+          current.provider !== "bilibili" && (
+            <Icon
+              label={t("歌曲评论", "Comments")}
+              aria-expanded={!!commentsOpen}
+              aria-controls={commentsOpen ? "song-discussion" : undefined}
+              className={commentsOpen ? "mode selected" : ""}
+              onClick={() => comments(current)}
+            >
+              <MessageCircle />
+            </Icon>
+          )}
+        {current.id && download && current.provider !== "bilibili" && (
+          <Icon
+            label={t("下载歌曲", "Download song")}
+            onClick={() => download([current])}
+          >
+            <Download />
+          </Icon>
+        )}
       </div>
       <div className="transport">
         <div className="controls">
           <Icon
             label={modeLabel}
-            className={"mode " + (prefs.mode !== "list" ? "selected" : "")}
-            onClick={() =>
-              update({
-                mode: { list: "shuffle", shuffle: "one", one: "list" }[
-                  prefs.mode
-                ],
-              })
-            }
+            className={"mode " + (mode !== "list" ? "selected" : "")}
+            onClick={() => {
+              const next = { list: "shuffle", shuffle: "one", one: "list" }[
+                mode
+              ];
+              if (isRadio) changeRadioOrder(next);
+              else update({ mode: next });
+            }}
           >
             <Mode />
           </Icon>
@@ -240,6 +276,10 @@ export function Lyrics({
 }) {
   const { t, reduced, prefs, update } = useUI();
   const { current, audio } = p;
+  const layout =
+    prefs.playerStyle === "stage"
+      ? prefs.stageReturn || "cover"
+      : prefs.playerStyle;
   const { lines, busy, error, reload } = lyricsData;
   const [active, setActive] = useState(-1),
     [manual, setManual] = useState(false),
@@ -355,15 +395,13 @@ export function Lyrics({
     prefs.lyricScale,
     prefs.lineGap,
     prefs.lyricWeight,
-    prefs.playerStyle,
+    layout,
     fullscreen,
     prefs.translation,
   ]);
   return (
     <div
-      className={
-        "immersive style-" + prefs.playerStyle + (exiting ? " exiting" : "")
-      }
+      className={"immersive style-" + layout + (exiting ? " exiting" : "")}
       style={{ "--lyric-scale": prefs.lyricScale / 100 }}
     >
       <Backdrop track={current} />
@@ -380,7 +418,7 @@ export function Lyrics({
             <Icon
               label={label}
               key={id}
-              aria-pressed={prefs.playerStyle === id}
+              aria-pressed={layout === id}
               onClick={() => update({ playerStyle: id })}
             >
               <I />
@@ -405,7 +443,7 @@ export function Lyrics({
       </div>
       <div className="lyric-body">
         <div className="sleeve" key={current.id}>
-          {prefs.playerStyle === "vinyl" ? (
+          {layout === "vinyl" ? (
             <div
               className="record-disc"
               style={{ animationPlayState: p.playing ? "running" : "paused" }}
@@ -416,7 +454,11 @@ export function Lyrics({
             <Art track={current} />
           )}
           <h1 title={current.title}>{current.title}</h1>
-          <button className="sleeve-artist" title={current.artist} onClick={() => openArtist(current)}>
+          <button
+            className="sleeve-artist"
+            title={current.artist}
+            onClick={() => openArtist(current)}
+          >
             {current.artist}
           </button>
         </div>

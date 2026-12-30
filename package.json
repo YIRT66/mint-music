@@ -1,6 +1,6 @@
 {
   "name": "mint-music-desktop",
-  "version": "2.3.9",
+  "version": "2.3.10",
   "author": "Mint Music",
   "private": true,
   "type": "module",
@@ -10,7 +10,8 @@
     "build:audio": "node tools/build-audio.mjs",
     "desktop": "npm run build:audio && tauri dev",
     "package": "npm run build:audio && tauri build --bundles nsis",
-    "build:folia": "node tools/build-folia.mjs"
+    "build:folia": "node tools/build-folia.mjs",
+    "build:web": "vite build --mode web --config vite.web.config.js && node tools/prepare-web.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",

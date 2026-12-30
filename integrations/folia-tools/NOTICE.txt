@@ -1,7 +1,7 @@
 Folia v0.8.6 • Copyright (c) 2026 chthollyphile
 https://github.com/chthollyphile/folia-major/tree/v0.8.6
 GNU AGPL version 3. See LICENSE and licenses/.
-Source and build instructions: https://github.com/YIRT66/mint-music/tree/v2.3.9
+Source and build instructions: https://github.com/YIRT66/mint-music/tree/v2.3.10
 Original commit: 770fe5c925249bd1ae43b91cf067cfd819c777ed
 Adapted for Mint Music by YIRT66, 2026-12-19. The host supplies media timing,
 spectrum data and settings, scopes UI styles, isolates portals, and limits
@@ -11,5 +11,5 @@ tuning defaults, word segmentation and chorus detection in a separate React root
 No upstream playback backends, credentials or music are provided by this adapter.
 
 
-Mint Music 2.3.9 adjusts Fume framing and paused seeks, exposes the intro
+Mint Music 2.3.10 adjusts Fume framing and paused seeks, exposes the intro
 background, and sends original lyrics and translations on a shared timeline.

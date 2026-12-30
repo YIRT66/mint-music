@@ -16,6 +16,8 @@ export const sourceOf = (t) =>
     : Object.keys(sources).find((k) => sources[k] === t?.source)) ||
   "local";
 export const defaults = {
+  guestMode: false,
+  platformSync: true,
   captureWindow: false,
   cacheMB: 1024,
   preloadCount: 3,
@@ -89,31 +91,14 @@ export const defaults = {
   speed: 1,
   output: "",
 };
-export const originals = [
-  "初晴",
-  "落日骑行",
-  "夜行列车",
-  "随身听",
-  "潮汐之间",
-  "柠檬海岸",
-].map((title, i) => ({
-  id: "mint-" + i,
-  title,
-  artist: "Mint Sessions",
-  album: [
-    "Daylight",
-    "Afterglow",
-    "Last Train",
-    "Side A",
-    "Undertow",
-    "Amalfi",
-  ][i],
-  duration: [91, 75, 99, 86, 111, 79][i],
+export const emptyTrack = Object.freeze({
+  id: "",
+  title: "",
+  artist: "",
+  album: "",
+  duration: 0,
   provider: "local",
-  source: "本地",
-  cover: "/art/album-" + i + ".webp",
-  url: "/sessions/" + i + ".mp3",
-}));
+});
 export const clean = (value) =>
   String(value || "")
     .normalize("NFKC")
@@ -156,6 +141,15 @@ export function localRadio(tracks, library, round) {
     .sort((a, b) => b.weight - a.weight)
     .map((v) => v.t);
 }
+export function shuffled(rows, current) {
+  const list = rows.filter((t) => t.id !== current?.id);
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return current ? [current, ...list] : list;
+}
+
 export function nextIndex(mode, count, index, delta, random = Math.random) {
   if (count < 2) return 0;
   if (mode === "shuffle")

@@ -73,7 +73,7 @@ export async function biliRequest(action, query = "", page = 1, force = false) {
   const data = await invoke("bili", { action, query, page }).catch((error) => {
     throw Error(String(error));
   });
-  if (action !== "play") {
+  if (["music", "search", "detail"].includes(action)) {
     if (cache.size > 40) cache.delete(cache.keys().next().value);
     cache.set(key, {
       value: data,

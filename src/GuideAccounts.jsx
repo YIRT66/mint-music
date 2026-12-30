@@ -5,7 +5,7 @@ import { checkNetease, setLocalNetease } from "./netease";
 import { useUI } from "./ui";
 import { LoaderCircle, CheckCircle2 } from "lucide-react";
 
-export function GuideAccounts({ onVerified }) {
+export function GuideAccounts({ onVerified, onGuest }) {
   const { t, update } = useUI();
   const [phase, setPhase] = useState("checking");
   const [identity, setIdentity] = useState(null);
@@ -127,6 +127,15 @@ export function GuideAccounts({ onVerified }) {
         </button>
       )}
       {phase === "signin" && <Login inline onSuccess={restore} />}
+      {["signin", "retry"].includes(phase) && (
+        <button
+          type="button"
+          className="secondary guest-start"
+          onClick={onGuest}
+        >
+          {t("游客使用 · 仅本地音乐", "Continue as guest · Local only")}
+        </button>
+      )}
       {phase === "policy" && (
         <Policy
           close={async () => {

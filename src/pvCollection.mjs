@@ -64,6 +64,7 @@ export function loadArtwork(id) {
   return asset;
 }
 export function loadFace(id) {
+  if (import.meta.env?.MODE === "web") return Promise.resolve(false);
   const item = faces.find((f) => f[0] === id);
   if (!item) return Promise.resolve(false);
   if (!fonts.has(id)) {

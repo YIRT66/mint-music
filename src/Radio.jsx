@@ -9,6 +9,8 @@ import {
   SkipBack,
 } from "lucide-react";
 import { Art, Icon, useUI, SourceIcon } from "./ui";
+import { Shuffle } from "lucide-react";
+import "./randomRadio.css";
 import { sourceOf } from "./core.mjs";
 
 export function RadioPage({
@@ -22,6 +24,8 @@ export function RadioPage({
   connect,
   ready,
   renderTracks,
+  openRandom,
+  importLocal,
 }) {
   const { t, prefs, sourceLabel } = useUI();
   const [selected, select] = useState(0);
@@ -49,6 +53,18 @@ export function RadioPage({
     <section className="radio-page">
       <div className="radio-header">
         <h1>{t("私人漫游", "Personal radio")}</h1>
+        <span className="radio-count">
+          {tracks.length}
+          {t(" 首", " tracks")}
+        </span>
+        <button
+          className="primary"
+          disabled={!ready || !tracks.length}
+          onClick={openRandom}
+        >
+          <Shuffle size={16} />
+          {t("随机漫游", "Shuffle radio")}
+        </button>
         <button
           className="secondary"
           disabled={loading}
@@ -129,6 +145,10 @@ export function RadioPage({
             </button>
           ) : loading ? (
             <LoaderCircle className="loading" />
+          ) : importLocal ? (
+            <button className="primary" onClick={importLocal}>
+              {t("导入本地音乐", "Import music")}
+            </button>
           ) : (
             failure || t("暂时没有可用的歌曲", "No tracks available")
           )}

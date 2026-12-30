@@ -1,3 +1,4 @@
+import { webPlayer } from "./webMode.mjs";
 import { useSmoothWheel } from "./useSmoothWheel";
 import { preferred } from "./entitlements.mjs";
 import { artworkTile } from "./ui";
@@ -21,6 +22,7 @@ import {
 } from "react";
 import {
   ArrowDownToLine,
+  Headphones,
   UsersRound,
   TvMinimalPlay,
   LayoutGrid,
@@ -66,7 +68,7 @@ import { Features } from "./Features";
 import { api, hasSession, clearSession, desktop, localFiles } from "./platform";
 import {
   sourceOf,
-  originals,
+  sources,
   localRadio,
   freshBatch,
   paths,
@@ -97,6 +99,10 @@ const emptyTracks = [];
 import { TrackList, TrackActions, NewList, Home, Albums } from "./Library";
 import { Bar, Queue, Lyrics } from "./Playback";
 import { ArtistPage, AlbumPage, Browse } from "./Catalog";
+import { shuffled } from "./core.mjs";
+import { SongComments } from "./SongComments";
+import { usePlatformActivity } from "./platformActivity";
+import { useSongDownloads } from "./SongDownloads";
 import { RadioPage } from "./Radio";
 import {
   setLocalNetease,
@@ -118,7 +124,8 @@ const LyricStage = lazy(loadStage);
 export function PlayerApp({ replay }) {
   const updates = useUpdates();
   const { t, prefs, update, sourceLabel, reduced } = useUI(),
-    source = prefs.source,
+    guest = !!prefs.guestMode,
+    source = guest ? "local" : prefs.source,
     online = source !== "local";
   const [user, setUser] = useState(null),
     [policy, setPolicy] = useState(false),
@@ -138,7 +145,7 @@ export function PlayerApp({ replay }) {
   );
   const netease = desktop && source === "netease";
   const checking = netease && siteState === "checking";
-  const [nav, setNav] = useState([{ page: "home" }]),
+  const [nav, setNav] = useState([{ page: guest ? "local" : "home" }]),
     [forward, setForward] = useState([]),
     [query, setQuery] = useState(""),
     [collapsed, collapse] = useState(!!prefs.sidebarCollapsed);
@@ -165,6 +172,7 @@ export function PlayerApp({ replay }) {
   const noticeTimer = useRef(),
     main = useRef(),
     fileInput = useRef(),
+    folderInput = useRef(),
     generation = useRef(0),
     round = useRef(0),
     loadId = useRef(0),
@@ -175,6 +183,30 @@ export function PlayerApp({ replay }) {
     homeRetry = useRef(null),
     sessionId = useRef(0);
   const owner = user?.id || "guest";
+  const navigation = sidebarItems(prefs, collapsed)
+    .filter(([id]) => !webPlayer || id !== "bili")
+    .filter(
+      ([id]) =>
+        !guest ||
+        [
+          "local",
+          "home",
+          "radio",
+          "stage",
+          "liked",
+          "recent",
+          "playlists",
+          "library",
+          "discover",
+        ].includes(id),
+    );
+  if (guest && !navigation.some(([id]) => id === "local"))
+    navigation.unshift(
+      ...sidebarItems(
+        { ...prefs, sidebarItems: ["local"], compactHidden: [] },
+        collapsed,
+      ),
+    );
   // 缓存仅供预览。网络恢复前不从历史快照授权播放或写入曲库。
   useEffect(() => {
     let active = true;
@@ -213,7 +245,7 @@ export function PlayerApp({ replay }) {
   const cloud = useLibrary(owner, true, verified, notify);
   const library = online ? cloud : local;
   const { db, ready } = library;
-  const localTracks = useMemo(() => [...files, ...originals], [files]);
+  const localTracks = files;
   const available = useMemo(
     () =>
       !ready || (!online && !scanned)
@@ -250,6 +282,37 @@ export function PlayerApp({ replay }) {
     extend,
     onListen: (track) => record(track, false),
     onSkip: (track) => record(track, true),
+  });
+  const [discussion, discuss] = useState(null);
+  const comments =
+    verified && !guest
+      ? (track) => {
+          if (!track?.id || ["local", "bilibili"].includes(sourceOf(track)))
+            return;
+          if (commentTrack?.id === track.id) {
+            discuss(null);
+            return;
+          }
+          showQueue(false);
+          setMenu(null);
+          showLyrics(true);
+          discuss({ track, follow: track.id === barTrack.id });
+        }
+      : null;
+  const syncPlatform = usePlatformActivity({
+    owner,
+    verified,
+    statuses,
+    prefs,
+    player,
+    notify,
+  });
+  const downloads = useSongDownloads({
+    importLocal: pick,
+    verified,
+    guest,
+    statuses,
+    localTracks,
   });
   const plugins = usePlugins({
     player,
@@ -307,6 +370,7 @@ export function PlayerApp({ replay }) {
   );
 
   function showLyrics(open) {
+    if (!open) discuss(null);
     if (!open && fullscreen) toggleFullscreen(false);
     clearTimeout(transition.current);
     if (!open && lyrics && !reduced) {
@@ -373,30 +437,58 @@ export function PlayerApp({ replay }) {
     online &&
     sourceOf(player.current) === "local" &&
     !player.queue.some(isBili);
-  const barTrack = selected
-    ? radio[0] || {
-        id: "",
-        title: sourceLabel(source),
-        artist: t("选择歌曲", "Select a song"),
-        provider: source,
+  const localIdle = !online && !player.current.id;
+  const barTrack = localIdle
+    ? localTracks[0] || {
+        ...player.current,
+        title: t("未在播放", "Nothing playing"),
+        artist: t("导入本地音乐", "Import local music"),
       }
-    : player.current;
-  const barPlayer = selected
+    : selected
+      ? radio[0] || {
+          id: "",
+          title: sourceLabel(source),
+          artist: t("选择歌曲", "Select a song"),
+          provider: source,
+        }
+      : player.current;
+  const barPlayer = localIdle
     ? {
         ...player,
         current: barTrack,
-        queue: radio,
-        radio: true,
-        pendingRadio: true,
-        enqueue: (track) => setRadio((rows) => unique([...rows, track])),
-        changeQueue: setRadio,
-        toggle: playRadio,
+        queue: localTracks,
+        toggle: () =>
+          localTracks.length
+            ? player.play(localTracks[0], localTracks)
+            : pick(),
         skip: (delta) =>
-          radio.length
-            ? player.play(radio[delta > 0 ? 0 : radio.length - 1], radio, true)
-            : playRadio(),
+          localTracks.length
+            ? player.play(
+                localTracks[delta < 0 ? localTracks.length - 1 : 0],
+                localTracks,
+              )
+            : pick(),
       }
-    : player;
+    : selected
+      ? {
+          ...player,
+          current: barTrack,
+          queue: radio,
+          radio: true,
+          pendingRadio: true,
+          enqueue: (track) => setRadio((rows) => unique([...rows, track])),
+          changeQueue: setRadio,
+          toggle: playRadio,
+          skip: (delta) =>
+            radio.length
+              ? player.play(
+                  radio[delta > 0 ? 0 : radio.length - 1],
+                  radio,
+                  true,
+                )
+              : playRadio(),
+        }
+      : player;
   const rawLyrics = useLyrics(
     barTrack,
     !!barTrack.id && (lyrics || prefs.desktopLyrics),
@@ -413,7 +505,20 @@ export function PlayerApp({ replay }) {
   const libraryOf = (track) =>
     isBili(track) ? bili : sourceOf(track) === "local" ? local : cloud;
   const activeLib = libraryOf(barTrack);
-  const onStage = lyrics && (!!stageLanding || prefs.playerStyle === "stage");
+  const commentTrack = discussion?.follow ? barTrack : discussion?.track;
+  useEffect(() => {
+    if (
+      discussion &&
+      (drawer ||
+        !lyrics ||
+        !verified ||
+        isBili(barTrack) ||
+        (discussion.follow && sourceOf(barTrack) === "local"))
+    )
+      discuss(null);
+  }, [drawer, lyrics, barTrack.id, verified, discussion]);
+  const onStage =
+    lyrics && !discussion && (!!stageLanding || prefs.playerStyle === "stage");
   useEffect(() => {
     if (!prefs.preload || onStage || navigator.connection?.saveData) return;
     const timer = setTimeout(() => {
@@ -432,12 +537,17 @@ export function PlayerApp({ replay }) {
   }, [tracks, prefs.preloadCount, prefs.preload, prefs.wallMemory, onStage]);
   const listening = lyrics && !onStage && isBili(barTrack);
   function enterLyricStage(landing = "pv") {
+    if (!online && !barTrack.id) {
+      go("local");
+      return;
+    }
     if (landing !== "wall" && selected && !radio.length) {
       playRadio();
       return;
     }
     if (isBili(barTrack)) setWatch(false);
     showQueue(false);
+    discuss(null);
     setStageLanding(landing);
     showLyrics(true);
   }
@@ -501,6 +611,20 @@ export function PlayerApp({ replay }) {
   const currentList =
     page === "playlist" ? db.playlists.find((l) => l.id === data) : null;
   function go(page, data, stage = false) {
+    if (
+      (!verified || guest) &&
+      [
+        "bili",
+        "saved",
+        "community",
+        "platform",
+        "rooms",
+        "browser",
+        "ai",
+        "plugin",
+      ].includes(page)
+    )
+      return connect();
     rememberScroll();
     loadId.current++;
     setOpening(false);
@@ -569,6 +693,7 @@ export function PlayerApp({ replay }) {
       return;
     }
     const remove = target.db.liked.includes(track.id);
+    syncPlatform(track, remove ? "unlike" : "like");
     target.change((db) =>
       remember(db, track, {
         liked: remove
@@ -604,11 +729,18 @@ export function PlayerApp({ replay }) {
     setMenu(null);
     notify(t("已添加到歌单", "Added to playlist"));
   }
-  async function importMusic(files = [], remove = null, first = false) {
+  async function importMusic(
+    files = [],
+    remove = null,
+    first = false,
+    folder = false,
+  ) {
+    if (importing) return;
     setImporting(true);
     try {
       const items = await localFiles({
-        pick: desktop && !first && !remove,
+        pick: desktop && !first && !remove && !folder,
+        folder,
         files,
         remove,
       });
@@ -625,6 +757,21 @@ export function PlayerApp({ replay }) {
           })),
         }));
       }
+      if (folder && items.length > localTracks.length) {
+        const n = items.length - localTracks.length;
+        notify(
+          t("新导入 " + n + " 首本地歌曲", "Added " + n + " local tracks"),
+        );
+      }
+      if (!first && !folder && !remove && items.length > localTracks.length) {
+        const count = items.length - localTracks.length;
+        notify(
+          t(
+            "已添加到本地音乐 · " + count + " 首",
+            "Added " + count + " local tracks",
+          ),
+        );
+      }
       setFiles(items);
     } catch (e) {
       notify(e.message || e);
@@ -632,6 +779,10 @@ export function PlayerApp({ replay }) {
       setImporting(false);
       setScanned(true);
     }
+  }
+  function pickFolder() {
+    if (desktop) importMusic([], null, false, true);
+    else folderInput.current.click();
   }
   function pick() {
     if (desktop) importMusic();
@@ -719,6 +870,28 @@ export function PlayerApp({ replay }) {
       window.removeEventListener("focus", check);
     };
   }, [verified, owner, siteState]);
+  function enterLocalMode() {
+    update({
+      guestMode: true,
+      source: "local",
+      sourceBeforeGuest: guest ? prefs.sourceBeforeGuest : prefs.source,
+    });
+  }
+  function resumeSignedInMode() {
+    const previous = prefs.sourceBeforeGuest;
+    if (
+      guest &&
+      previous &&
+      previous !== "local" &&
+      Object.hasOwn(sources, previous)
+    ) {
+      player.stop();
+      setNav([{ page: "home" }]);
+      setForward([]);
+      setQuery("");
+      update({ guestMode: false, source: previous, sourceBeforeGuest: null });
+    } else update({ guestMode: false, sourceBeforeGuest: null });
+  }
   async function restoreSession(account) {
     const id = ++sessionId.current;
     cloudRows.current = [];
@@ -729,7 +902,13 @@ export function PlayerApp({ replay }) {
     setConnectionError(null);
     setConnecting(true);
     try {
-      if (!account && !(await hasSession())) return;
+      if (!account && !(await hasSession())) {
+        if (id === sessionId.current) {
+          enterLocalMode();
+          if (prefs.source !== "local") setNav([{ page: "local" }]);
+        }
+        return;
+      }
       if (id !== sessionId.current) return;
       const last = await beginCache();
       if (id !== sessionId.current) return;
@@ -755,6 +934,7 @@ export function PlayerApp({ replay }) {
         setPolicy(true);
         return;
       }
+      resumeSignedInMode();
       setVerified(true);
       refresh();
     } catch (e) {
@@ -763,6 +943,7 @@ export function PlayerApp({ replay }) {
         await Promise.all([clearSession(), clearCache(true)]);
         if (id !== sessionId.current) return;
         setUser(null);
+        enterLocalMode();
         setStatuses([]);
         setVerified(false);
         notify(e.message);
@@ -788,12 +969,15 @@ export function PlayerApp({ replay }) {
     await clearSession();
     setUser(null);
     setStatuses([]);
+    discuss(null);
     changeSource("local");
-    setNav([{ page: "home" }]);
+    enterLocalMode();
+    setNav([{ page: "local" }]);
   }
   useEffect(() => {
     importMusic([], null, true);
-    restoreSession();
+    if (guest) setConnecting(false);
+    else restoreSession();
     return () => {
       sessionId.current++;
       generation.current++;
@@ -831,7 +1015,8 @@ export function PlayerApp({ replay }) {
     async function expired() {
       if (sessionId.current !== generationAtLogin) return;
       const id = ++sessionId.current;
-      if (online) player.stop();
+      if (online || isBili(player.current)) player.stop();
+      enterLocalMode();
       setVerified(false);
       setPolicy(false);
       setConnecting(true);
@@ -876,6 +1061,7 @@ export function PlayerApp({ replay }) {
     } else refreshRadio();
   }
   function changeSource(id) {
+    if (!verified && id !== "local") return connect();
     playAfterCheck.current = null;
     if (id === "netease" && desktop && verified) {
       if (siteState !== "checking" && !selectedNeteaseLinked()) {
@@ -975,6 +1161,10 @@ export function PlayerApp({ replay }) {
       if (generation.current !== version) return;
       const next = freshBatch(music || [], reset ? [] : radio);
       const batch = next.length ? next : freshBatch(music || []);
+      if (!batch.length) {
+        setFailure(t("这个音源暂时没有漫游曲目", "No radio tracks available"));
+        return;
+      }
       setRadio(batch);
       if (playAfterCheck.current === source && batch.length) {
         playAfterCheck.current = null;
@@ -1017,10 +1207,72 @@ export function PlayerApp({ replay }) {
   useEffect(() => {
     loadId.current++;
     setOpening(false);
+    discuss(null);
     if (sourceOf(player.current) !== source) player.stop();
     setMenu(null);
     setCreate(null);
   }, [source, owner]);
+  // 先展示首批，再按需补充。不允许迟到的推荐覆盖已切换的队列。
+  useEffect(() => {
+    if (
+      !verified ||
+      !online ||
+      loading ||
+      page !== "radio" ||
+      !radio.length ||
+      radio.length >= 80 ||
+      !ready
+    )
+      return;
+    const version = generation.current,
+      first = radio[0].id;
+    let stopped = false;
+    const timer = setTimeout(async () => {
+      let list = radio;
+      for (let i = 0; i < 4 && list.length < 80; i++) {
+        if (stopped || generation.current !== version) return;
+        try {
+          const { music } = await api(paths.recommend(source, ++round.current));
+          if (stopped || generation.current !== version || filling.current)
+            return;
+          const extra = freshBatch(music || [], list);
+          if (!extra.length) continue;
+          const addition =
+            player.radio &&
+            player.radioOrder === "shuffle" &&
+            player.queueRef.current[0]?.id === first
+              ? shuffled(extra)
+              : extra;
+          list = [...list, ...addition];
+          const updated = list;
+          setRadio((prev) =>
+            prev[0]?.id === first && prev.length < updated.length
+              ? updated
+              : prev,
+          );
+          const queue = player.queueRef.current;
+          if (player.radio && queue[0]?.id === first)
+            player.changeQueue([...queue, ...freshBatch(addition, queue)]);
+        } catch {
+          return;
+        }
+      }
+    }, 600);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [
+    verified,
+    online,
+    loading,
+    page,
+    radio[0]?.id,
+    source,
+    ready,
+    player.radioOrder,
+    player.radio,
+  ]);
   function extend(list) {
     if (!online || sourceOf(list[0]) !== source) return;
     if (filling.current) return filling.current;
@@ -1036,10 +1288,12 @@ export function PlayerApp({ replay }) {
           return [];
         const batch = freshBatch(music || [], player.queueRef.current);
         if (batch.length) {
-          const next = [...player.queueRef.current, ...batch];
+          const addition =
+            player.orderRef.current === "shuffle" ? shuffled(batch) : batch;
+          const next = [...player.queueRef.current, ...addition];
           player.changeQueue(next);
           setRadio(next);
-          return batch;
+          return addition;
         }
       }
       return [];
@@ -1053,7 +1307,32 @@ export function PlayerApp({ replay }) {
       });
     return filling.current;
   }
+  function openRandom() {
+    if (!radio.length) return;
+    const playing =
+      player.radio && radio.some((x) => x.id === player.current.id);
+    const next = shuffled(radio, playing ? player.current : null);
+    player.setRadioOrder("shuffle");
+    setRadio(next);
+    showQueue(false);
+    if (playing) {
+      player.changeQueue(next);
+      if (!player.playing && !player.busy) player.toggle();
+    } else player.play(next[0], next, true);
+    showLyrics(true);
+  }
+  function changeRadioOrder(order) {
+    player.setRadioOrder(order);
+    if (order !== "shuffle") return;
+    const next = shuffled(player.queueRef.current, player.current);
+    player.changeQueue(next);
+    if (radio.some((row) => row.id === player.current.id)) setRadio(next);
+  }
   function playRadio() {
+    if (!online && !radio.length) {
+      go("local");
+      return;
+    }
     if (online && verified && (checking || (loading && !radio.length))) {
       playAfterCheck.current = source;
       return;
@@ -1150,8 +1429,21 @@ export function PlayerApp({ replay }) {
               result.total,
           );
       }
-      if (id === loadId.current)
+      if (id === loadId.current) {
+        if (result.stale) notify("平台连接不稳定，正在显示上次成功载入的歌单");
+        else if (
+          (item.provider || source) === "bodian" &&
+          result.total > result.music?.length
+        )
+          notify(
+            "波点返回 " +
+              result.music.length +
+              " / " +
+              result.total +
+              " 首，部分曲目暂不可用",
+          );
         go("collection", { ...item, music: result.music || [] });
+      }
     } catch (e) {
       if (id === loadId.current) notify(e.message);
     } finally {
@@ -1174,7 +1466,7 @@ export function PlayerApp({ replay }) {
     }
   }
   function submit(term) {
-    if (page === "bili" || parseBili(term)) {
+    if (!webPlayer && !guest && (page === "bili" || parseBili(term))) {
       setBiliQuery(term);
       go("bili", term);
       return;
@@ -1270,7 +1562,8 @@ export function PlayerApp({ replay }) {
       }
       if (hit("back")) {
         e.preventDefault();
-        if (drawer) showQueue(false);
+        if (discussion) discuss(null);
+        else if (drawer) showQueue(false);
         else if (fullscreen) toggleFullscreen(false);
         else if (lyrics) showLyrics(false);
         else navigateBack();
@@ -1306,7 +1599,7 @@ export function PlayerApp({ replay }) {
     );
   }
   function content() {
-    if (page === "bili")
+    if (page === "bili" && verified && !guest)
       return (
         <BiliPage
           key={owner + entry.view.key}
@@ -1350,6 +1643,8 @@ export function PlayerApp({ replay }) {
     if (page === "home")
       return (
         <Home
+          pick={pick}
+          pickFolder={pickFolder}
           {...{
             radio,
             online,
@@ -1375,6 +1670,8 @@ export function PlayerApp({ replay }) {
       return (
         <RadioPage
           tracks={radio}
+          openRandom={openRandom}
+          importLocal={!online ? () => go("local") : null}
           {...{
             player,
             db,
@@ -1391,6 +1688,7 @@ export function PlayerApp({ replay }) {
     if (page === "community")
       return (
         <Community
+          initialAuthor={data?.author}
           ready={verified && cloud.ready}
           connect={connect}
           go={(page, item) => {
@@ -1418,6 +1716,8 @@ export function PlayerApp({ replay }) {
             notify,
             owner,
             pick,
+            pickFolder,
+            guest,
           }}
           tracks={unique([...tracks, ...db.tracks])}
           openImported={(provider, id) => {
@@ -1581,6 +1881,16 @@ export function PlayerApp({ replay }) {
                   {t("播放全部", "Play all")}
                 </button>
               )}
+              {!!rows.length &&
+                ["playlist", "collection", "liked", "local"].includes(page) && (
+                  <button
+                    className="secondary"
+                    onClick={() => downloads.start(rows, title)}
+                  >
+                    <ArrowDownToLine size={16} />
+                    {t("下载全部", "Download all")}
+                  </button>
+                )}
               {page === "liked" && verified && (
                 <button
                   className="secondary"
@@ -1608,6 +1918,17 @@ export function PlayerApp({ replay }) {
                 </button>
               )}
 
+              {page === "local" && (
+                <button
+                  className="secondary"
+                  disabled={importing}
+                  onClick={pickFolder}
+                  title={t("包含所有子文件夹", "Includes subfolders")}
+                >
+                  <FolderOpen size={17} />
+                  {t("导入文件夹", "Import folder")}
+                </button>
+              )}
               {currentList && (
                 <Icon
                   label={t("删除歌单", "Delete playlist")}
@@ -1651,7 +1972,11 @@ export function PlayerApp({ replay }) {
               {page === "collection" && data.id && !data.community && (
                 <button
                   className="secondary"
-                  onClick={() =>
+                  onClick={() => {
+                    syncPlatform(
+                      { ...data, provider: source },
+                      saved ? "unsave" : "save",
+                    );
                     library.change((db) => ({
                       ...db,
                       favoritePlaylists: saved
@@ -1662,8 +1987,8 @@ export function PlayerApp({ replay }) {
                             ...db.favoritePlaylists,
                             { ...data, provider: source, music: undefined },
                           ],
-                    }))
-                  }
+                    }));
+                  }}
                 >
                   <Heart size={17} fill={saved ? "currentColor" : "none"} />
                   {saved ? t("已收藏", "Saved") : t("收藏", "Save")}
@@ -1685,6 +2010,22 @@ export function PlayerApp({ replay }) {
           <div className="empty">
             {loading || importing ? (
               <LoaderCircle className="loading" />
+            ) : page === "local" ? (
+              <div className="local-start">
+                <Headphones size={32} />
+                <h2>{t("添加你的音乐", "Add your music")}</h2>
+                <p>
+                  {t(
+                    "导入文件或文件夹，音乐保留在原位置。",
+                    "Import files or folders. The originals stay on your device.",
+                  )}
+                </p>
+                {!verified && (
+                  <button className="secondary" onClick={connect}>
+                    {t("登录并关联音乐平台", "Sign in and connect services")}
+                  </button>
+                )}
+              </div>
             ) : (
               t("这里还没有歌曲", "No tracks yet")
             )}
@@ -1707,7 +2048,7 @@ export function PlayerApp({ replay }) {
     >
       <ShellArt />
       {plugins.list
-        .filter((x) => x.enabled)
+        .filter((x) => !webPlayer && x.enabled && !guest)
         .map((p) => (
           <PluginHost key={p.id} plugin={p} plugins={plugins} scope={owner} />
         ))}
@@ -1728,7 +2069,7 @@ export function PlayerApp({ replay }) {
           </button>
         </div>
         <nav>
-          {sidebarItems(prefs, collapsed).map(([id, I, zh, en]) => {
+          {navigation.map(([id, I, zh, en]) => {
             if (id === "playlists" && collapsed)
               return (
                 <button
@@ -1820,6 +2161,7 @@ export function PlayerApp({ replay }) {
           {plugins.list
             .filter(
               (p) =>
+                !guest &&
                 p.enabled &&
                 plugins.panels[p.id] &&
                 !prefs.hiddenPlugins?.includes(p.id),
@@ -1895,11 +2237,34 @@ export function PlayerApp({ replay }) {
             enabled={verified && page !== "bili"}
           />
           <div className="grow" data-tauri-drag-region="" />
-          <SourceSelect
-            value={page === "bili" ? "bilibili" : source}
-            onChange={changeSource}
-            onBili={() => go("bili")}
-          />
+          {guest ? (
+            <button
+              aria-label={t("登录薄荷音乐", "Sign in")}
+              className="secondary guest-login"
+              onClick={connect}
+            >
+              <UserRound size={16} />
+              {t("游客 · 登录", "Guest · Sign in")}
+            </button>
+          ) : (
+            <SourceSelect
+              value={page === "bili" ? "bilibili" : source}
+              onChange={changeSource}
+              onBili={webPlayer ? undefined : () => go("bili")}
+            />
+          )}
+          {webPlayer && (
+            <a
+              href="/#downloads"
+              className="web-desktop-link"
+              title={t("下载 Windows 客户端", "Download Windows app")}
+              target="_blank"
+              rel="noopener"
+            >
+              <ArrowDownToLine size={16} />
+              <span>{t("下载客户端", "Desktop app")}</span>
+            </a>
+          )}
           <WindowButtons />
         </header>
         <div className="viewport" data-view={page} ref={main}>
@@ -1931,6 +2296,33 @@ export function PlayerApp({ replay }) {
           </div>
         </div>
       </div>
+      {downloads.panel}
+      {commentTrack?.id && lyrics && verified && !guest && (
+        <SongComments
+          key={commentTrack.id}
+          track={commentTrack}
+          play={
+            commentTrack.id === barTrack.id
+              ? null
+              : () => {
+                  player.play(commentTrack, [
+                    commentTrack,
+                    ...player.queueRef.current.filter(
+                      (t) =>
+                        t.id !== commentTrack.id &&
+                        sourceOf(t) === sourceOf(commentTrack),
+                    ),
+                  ]);
+                  discuss({ track: commentTrack, follow: true });
+                }
+          }
+          close={() => discuss(null)}
+          openUser={(author) => {
+            discuss(null);
+            go("community", { author });
+          }}
+        />
+      )}
       {onStage ? (
         <Suspense
           fallback={<div className="immersive lyric-stage" aria-busy="true" />}
@@ -1981,7 +2373,10 @@ export function PlayerApp({ replay }) {
       ) : (
         lyrics && (
           <Lyrics
-            onOpenDesign={() => showQueue(false)}
+            onOpenDesign={() => {
+              discuss(null);
+              showQueue(false);
+            }}
             enterStage={() => enterLyricStage("pv")}
             player={barPlayer}
             openArtist={openArtist}
@@ -1996,6 +2391,10 @@ export function PlayerApp({ replay }) {
       {drawer && <Queue player={barPlayer} close={() => showQueue(false)} />}
       {!onStage && (
         <Bar
+          commentsOpen={commentTrack?.id === barTrack.id}
+          changeRadioOrder={changeRadioOrder}
+          comments={comments}
+          download={downloads.start}
           enterStage={() => enterLyricStage("pv")}
           player={barPlayer}
           openArtist={openArtist}
@@ -2005,6 +2404,7 @@ export function PlayerApp({ replay }) {
           queue={listening ? listenList : drawer}
           watchVideo={watchVideo}
           showLyrics={() => {
+            if (localIdle && !localTracks.length) return pick();
             if (isBili(barTrack)) {
               if (lyrics && !exiting) showLyrics(false);
               else listenFull(false);
@@ -2042,6 +2442,7 @@ export function PlayerApp({ replay }) {
           close={logout}
           accept={async (proof) => {
             await api("/v1/legal/accept", proof);
+            resumeSignedInMode();
             setVerified(true);
             setPolicy(false);
             refresh();
@@ -2050,6 +2451,8 @@ export function PlayerApp({ replay }) {
       )}
       {menu && (
         <TrackActions
+          comments={comments}
+          download={downloads.start}
           {...menu}
           db={db}
           player={player}
@@ -2120,6 +2523,18 @@ export function PlayerApp({ replay }) {
           )}
         </div>
       )}
+      <input
+        ref={folderInput}
+        type="file"
+        multiple
+        webkitdirectory=""
+        hidden
+        onChange={(e) => {
+          const files = Array.from(e.target.files);
+          if (files.length) importMusic(files, null, false, true);
+          e.target.value = "";
+        }}
+      />
       <input
         ref={fileInput}
         hidden

@@ -1,0 +1,139 @@
+.guide-access .guest-start {
+  display: flex;
+  margin: 14px auto 0;
+  width: 100%;
+  max-width: 350px;
+  min-height: 42px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  border-radius: 22px;
+}
+.topbar .guest-login {
+  gap: 7px;
+  padding: 0 14px;
+  font-size: 14px;
+  height: 36px;
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
+}
+.service-detail .code-frame.douyin-code {
+  width: 202px;
+  height: 202px;
+  padding: 12px;
+  align-self: center;
+}
+.code-frame.douyin-code img {
+  image-rendering: pixelated;
+  min-width: 0;
+  min-height: 0;
+}
+.bili-user-row,
+.bili-identity,
+.bili-folder-row,
+.bili-queue-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.bili-user-row {
+  justify-content: flex-end;
+  margin: 2px 0 16px;
+}
+.bili-identity {
+  margin-right: auto;
+}
+.bili-identity strong,
+.bili-folder-row .picker span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bili-folder-row {
+  margin-bottom: 22px;
+  flex-wrap: wrap;
+  border-block: 1px solid var(--line);
+  padding: 12px 0;
+}
+.bili-folder-row .picker {
+  min-width: 0;
+  max-width: min(50%, 370px);
+  font-size: 15px;
+  font-weight: 600;
+}
+.bili-user-row :is(.secondary, .primary),
+.bili-folder-row :is(.secondary, .primary) {
+  min-height: 36px;
+  gap: 7px;
+  flex: none;
+  font-size: 14px;
+  padding: 0 15px;
+}
+.bili-queue-status,
+.bili-hint {
+  line-height: 1.7;
+  color: var(--muted);
+  font-size: 14px;
+  margin: 12px 0;
+}
+.bili-quality {
+  position: relative;
+  flex: none;
+}
+.bili-quality button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 10px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+.bili-quality-list {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 0;
+  display: grid;
+  gap: 2px;
+  min-width: 126px;
+  padding: 5px;
+  background: #18181bf5;
+  border-radius: 15px;
+  box-shadow: 0 8px 22px #0004;
+  max-height: min(210px, 32vh);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.bili-quality button:hover,
+.bili-quality button[aria-pressed="true"] {
+  background: #ffffff21;
+}
+.bili-quality button[aria-pressed="true"] {
+  color: #89efce;
+}
+.picture-tools input[type="range"] {
+  min-width: 0;
+}
+@media (max-width: 990px) {
+  .bili-user-row,
+  .bili-folder-row {
+    gap: 6px;
+  }
+  .bili-folder-row .picker {
+    max-width: 42%;
+  }
+  .bili-filter button:not(.icon) {
+    padding: 7px 10px;
+  }
+  .service-detail .code-frame.douyin-code {
+    width: 174px;
+    height: 174px;
+    padding: 10px;
+  }
+  .topbar .guest-login {
+    font-size: 13px;
+    padding: 0 10px;
+  }
+}

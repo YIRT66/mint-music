@@ -5,6 +5,7 @@ mod desktop;
 mod diagnostics;
 mod instance;
 mod local;
+mod downloads;
 mod media;
 mod music_site;
 mod netease;
@@ -100,6 +101,19 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
 use tauri_plugin_opener::OpenerExt;
 
 #[tauri::command]
+fn open_music_profile(app: tauri::AppHandle, window: tauri::WebviewWindow, provider:String, uid:String) -> Result<(),String>{
+    let numeric=uid.bytes().all(|b| b.is_ascii_digit());
+    if window.label()!="main"||uid.is_empty()||uid.len()>100||!uid.bytes().all(|b| b.is_ascii_alphanumeric() || b"_=*-".contains(&b)){return Err("无效的用户标识".into())}
+    let url=match provider.as_str(){
+        "netease" if numeric=>format!("https://music.163.com/#/user/home?id={uid}"),
+        "qq"=>format!("https://y.qq.com/n/ryqq/profile/{uid}"),
+        "kugou" if numeric=>format!("https://www.kugou.com/yy/user/home/{uid}.html"),
+        _=>return Err("平台未提供用户主页".into())
+    };
+    app.opener().open_url(url,None::<&str>).map_err(|e|e.to_string())
+}
+
+#[tauri::command]
 fn open_author(app: tauri::AppHandle) -> Result<(), String> {
     app.opener()
         .open_url("https://space.bilibili.com/1247730173", None::<&str>)
@@ -189,6 +203,8 @@ fn main() {
             service::has_session,
             service::forget_session,
             local::local_files,
+            downloads::save_songs,
+            downloads::show_downloads,
             wallpaper::wallpaper_engine,
             media::audio_cache,
             media::catalog,
@@ -202,6 +218,7 @@ fn main() {
             desktop::mini_player,
             desktop::desktop_lyrics,
             tray_mode,
+            open_music_profile,
             open_author,
             open_project
         ])

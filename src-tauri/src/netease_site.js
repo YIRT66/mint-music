@@ -104,6 +104,56 @@
     return d.profile?.userId || d.account?.id || null;
   };
   const service = async () => {
+    if (["like", "unlike", "played", "save", "unsave"].includes(action)) {
+      if (!(await account())) fail("auth");
+      const csrf =
+        document.cookie
+          .split("; ")
+          .find((v) => v.startsWith("__csrf="))
+          ?.slice(7) || "";
+      const save = action === "save" || action === "unsave";
+      const route = save
+        ? "playlist/" + (action === "save" ? "subscribe" : "unsubscribe")
+        : action === "played"
+          ? "feedback/weblog"
+          : "radio/like";
+      const body = save
+        ? { id }
+        : action === "played"
+          ? {
+              logs: JSON.stringify([
+                {
+                  action: "play",
+                  json: {
+                    type: "song",
+                    id,
+                    time: page,
+                    source: "list",
+                    end: "playend",
+                  },
+                },
+              ]),
+            }
+          : {
+              trackId: id,
+              like: String(action === "like"),
+              time: "0",
+              alg: "itembased",
+            };
+      const response = await fetch(
+        "/api/" + route + "?csrf_token=" + encodeURIComponent(csrf),
+        {
+          method: "POST",
+          credentials: "same-origin",
+          redirect: "error",
+          signal: AbortSignal.timeout(9000),
+          body: new URLSearchParams({ ...body, csrf_token: csrf }),
+        },
+      );
+      const data = await response.json();
+      if (!response.ok || data.code !== 200) fail("unavailable");
+      return { supported: true };
+    }
     if (action === "status") {
       const d = await call("nuser/account/get");
       return {

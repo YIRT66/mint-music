@@ -1,6 +1,5 @@
 import { wallStats, resetWallCache } from "./wallCache.mjs";
 import { shouldSkipAudioCache } from "./entitlements.mjs";
-import { sessionMedia } from "./sessionMedia.mjs";
 import { usesLocalNetease } from "./netease";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import {
@@ -32,14 +31,37 @@ export const providerKey = (provider, resource = "") =>
   "service:" +
   provider +
   ":" +
+  (provider === "bodian" && /^(list:|library$)/.test(resource)
+    ? "pages2:"
+    : "") +
   (resource && ["kugou", "kugou-concept"].includes(provider)
     ? "catalog3:"
     : "") +
   resource;
-const stampFor = (name) =>
-  name.startsWith("service:")
-    ? epoch + "/" + (providerVersions.get(name.split(":")[1]) || 0)
-    : epoch;
+const listVersions = new Map();
+const stampFor = (name) => {
+  if (!name.startsWith("service:")) return epoch;
+  const provider = name.split(":")[1];
+  const base = epoch + "/" + (providerVersions.get(provider) || 0);
+  return name === providerKey(provider, "library") ||
+    name.startsWith(providerKey(provider, "list:"))
+    ? base + "/" + (listVersions.get(provider) || 0)
+    : base;
+};
+
+// 喜欢和收藏只改变曲库，保留正在播放和预载的音频。
+export async function invalidatePlatformLists(provider) {
+  listVersions.set(provider, (listVersions.get(provider) || 0) + 1);
+  await Promise.all(
+    ["library", "list:"].map(async (resource) => {
+      const records = key(providerKey(provider, resource));
+      for (const map of [ram, pending]) {
+        for (const id of map.keys()) if (id.startsWith(records)) map.delete(id);
+      }
+      await cacheKeys(records, true).catch(() => {});
+    }),
+  );
+}
 
 // 服务端的授权只影响对应音源。先令旧请求失效，再删除该音源的快照。
 export async function invalidateProvider(provider, disconnected = false) {
@@ -167,9 +189,34 @@ export function cached(name, load, ttl = 300000, force = false) {
     const value = force ? undefined : await snapshot(name, ttl);
     if (stampFor(name) !== stamp) throw Error("账号已切换");
     if (value !== undefined) return value;
-    const result = await load();
+    const catalog = name.startsWith("service:bodian:pages2:");
+    let result;
+    try {
+      result = await load();
+    } catch (error) {
+      if (!catalog || !error.retryable || stampFor(name) !== stamp) throw error;
+      const prior = await snapshot(name, 24 * 3600000);
+      if (
+        stampFor(name) !== stamp ||
+        !(prior?.music?.length || prior?.items?.length)
+      )
+        throw error;
+      return {
+        ...prior,
+        stale: true,
+        warnings: [
+          ...(prior.warnings || []),
+          "波点连接不稳定，已使用上次成功读取的内容",
+        ],
+      };
+    }
     if (stampFor(name) !== stamp) throw Error("账号已切换");
-    saveSnapshot(name, result);
+    if (
+      !catalog ||
+      result?.music?.length ||
+      (result?.items?.length && !result?.warnings?.length)
+    )
+      saveSnapshot(name, result);
     return result;
   })().finally(() => {
     if (pending.get(id) === task) pending.delete(id);
@@ -294,6 +341,12 @@ export function trackRequest(track) {
   };
 }
 
+export function playbackSource(track, url) {
+  const resolved = streams.get(key(fileKey(track)));
+  return resolved?.url === url && resolved.playbackTrack?.id
+    ? resolved.playbackTrack
+    : track;
+}
 export function invalidateStream(track) {
   streams.delete(key(fileKey(track)));
 }
@@ -305,12 +358,17 @@ async function timedStream(track, force = false) {
   if (pool.has(id)) return pool.get(id).task;
   if (force) streams.delete(id);
   const controller = new AbortController();
-  const task = waitForRetry(priority?.id === id ? 16 : 75, controller.signal)
+  const task = (
+    priority?.id === id
+      ? Promise.resolve()
+      : waitForRetry(30, controller.signal)
+  )
     .then(() =>
       api(
         resolvePath,
         {
           track: trackRequest(track),
+          ...(force ? { refresh: true } : {}),
           ...(track.quality ? { quality: track.quality } : {}),
         },
         "POST",
@@ -322,7 +380,11 @@ async function timedStream(track, force = false) {
       if (stamp !== epoch) throw Error("账号已切换");
       const { url } = data;
       if (streams.size > 64) streams.delete(streams.keys().next().value);
-      streams.set(id, { url, expires: Date.now() + 180000 });
+      streams.set(id, {
+        url,
+        playbackTrack: data.playbackTrack,
+        expires: Date.now() + 180000,
+      });
       return url;
     })
     .finally(() => {
@@ -333,7 +395,7 @@ async function timedStream(track, force = false) {
 }
 export async function playable(track, force = false, signal) {
   signal?.throwIfAborted();
-  if (sourceOf(track) === "local") return sessionMedia(track.url);
+  if (sourceOf(track) === "local") return track.url;
   const stamp = epoch;
   if (
     desktop &&
@@ -384,10 +446,12 @@ export function warmTrack(track, audio = true) {
     return;
   const stamp = epoch;
   lyricText(track).catch(() => {});
-  if (audio && audioEnabled && !shouldSkipAudioCache(track))
+  // 授权可在内存中提前准备。受限歌曲仍不得写入磁盘。
+  if (audio && audioEnabled)
     return playable(track)
       .then(() => {
-        if (epoch === stamp && !priority) return storeAudio(track);
+        if (epoch === stamp && !priority && !shouldSkipAudioCache(track))
+          void storeAudio(track);
       })
       .catch(() => {});
 }
