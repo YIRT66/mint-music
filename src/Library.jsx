@@ -1,7 +1,8 @@
 import { TrackAccess } from "./TrackAccess";
 import { RadioBackdrop } from "./RadioBackdrop";
 import { createPortal } from "react-dom";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
+import { useWindowedRows } from "./useWindowedRows";
 import {
   Play,
   Pause,
@@ -49,19 +50,8 @@ export function TrackList({
   radio = false,
 }) {
   const { t } = useUI();
-  const [limit, setLimit] = useState(80);
-  const sentinel = useRef(null);
-  useEffect(() => {
-    if (!sentinel.current || rows.length <= limit) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) setLimit((v) => v + 80);
-      },
-      { rootMargin: "220px" },
-    );
-    observer.observe(sentinel.current);
-    return () => observer.disconnect();
-  }, [rows.length, limit]);
+  const { ref, start, end, before, after } = useWindowedRows(rows.length);
+  const likedIds = useMemo(() => new Set(db.liked), [db.liked]);
   function play(track) {
     if (
       track.id === player.current.id &&
@@ -72,14 +62,16 @@ export function TrackList({
     else player.play(track, playRows, radio);
   }
   return (
-    <div className="songs">
-      {rows.slice(0, limit).map((track, i) => {
+    <div className="songs" role="list" ref={ref}>
+      {before > 0 && <div aria-hidden="true" style={{height:before}} />}
+      {rows.slice(start, end).map((track, i) => {
         const people = credits(track);
         const active = track.id === player.current.id,
-          liked = db.liked.includes(track.id);
+          liked = likedIds.has(track.id);
         return (
           <div
             className={"song " + (active ? "current" : "")}
+            role="listitem" aria-posinset={start+i+1} aria-setsize={rows.length}
             key={track.id}
             onContextMenu={(e) => {
               e.preventDefault();
@@ -161,7 +153,7 @@ export function TrackList({
           </div>
         );
       })}
-      <div ref={sentinel} />
+      {after > 0 && <div aria-hidden="true" style={{height:after}} />}
     </div>
   );
 }

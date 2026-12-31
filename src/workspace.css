@@ -1,0 +1,191 @@
+/* 同一个工作区左边线。列表用足窗口宽度，设置与工具限制单行阅读长度。 */
+.library-columns {display:none}
+.list-duration::before {content:"·";margin-inline:.65em}
+html:not([data-android]) .workspace {
+  --page-limit:2240px;
+  --section-limit:1530px;
+  --group-fill:var(--panel);
+  --control-fill:var(--panel);
+  --control-line:transparent;
+  --row-hover:var(--soft);
+}
+html:not([data-android]) .workspace .viewport > .page:has(> :is(.collection,.preferences,.features,.local-welcome,.library-controls)) {
+  width:100%;
+  max-width:var(--page-limit);
+  margin-inline:0 auto;
+}
+html:not([data-android]) .workspace .viewport .preferences {
+  max-width:var(--section-limit);
+  margin-inline:0 auto;
+  grid-template-columns:clamp(153px,14vw,232px) minmax(0,1fr);
+  gap:clamp(24px,3.4vw,74px);
+}
+html:not([data-android]) .preferences .settings-index h1 {padding-left:0}
+html:not([data-android]) .preferences .settings-nav button {border:0;justify-content:flex-start}
+html:not([data-android]) .preferences .settings-nav button:not([aria-pressed=true]):hover {background:color-mix(in srgb,var(--ink) 5%,transparent)}
+html:not([data-android]) .preferences .settings-scroll {scrollbar-gutter:stable}
+html:not([data-android]) .preferences .language-preference {width:min(100%,640px)}
+html:not([data-android]) .preferences .language-preference .choices {
+  gap:4px;
+  padding:5px;
+  border-radius:17px;
+  background:var(--pref-fill);
+  border:1px solid var(--control-line);
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  --mark-fill:var(--surface);
+  --mark-round:12px;
+  --mark-shadow:0 1px 5px #0000000d;
+}
+html:not([data-android]) .preferences .language-preference .choices button {
+  min-height:49px;
+  padding:0 clamp(12px,1.2vw,20px);
+  font-size:15px;
+  justify-content:space-between;
+  border-radius:12px;
+  color:var(--muted);
+  background:none;
+  border:0;
+  box-shadow:none;
+}
+html:not([data-android]) .language-preference .choices button[aria-pressed=true] {color:var(--ink);font-weight:640}
+.language-preference .choices button svg {width:17px;height:17px}
+html:not([data-android]) .workspace .settings.features {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:start;
+  width:100%;
+  max-width:var(--section-limit);
+  margin:12px 0 0;
+  gap:clamp(20px,2.8vw,46px);
+}
+.workspace .settings.features h1 {grid-column:1/-1;margin:0;font-size:clamp(26px,2vw,34px);line-height:1.3}
+.workspace .settings.features > section {min-width:0;padding:0}
+.workspace .settings.features h2 {font-size:16px;font-weight:620;margin:0 0 12px 1px}
+.workspace .features .feature-list {background:var(--group-fill);border:1px solid var(--control-line);border-radius:19px}
+.workspace .features .feature-list > button {min-height:69px;padding:13px 18px;gap:15px;line-height:1.48;font-size:15px;font-weight:530;justify-content:flex-start;text-align:left}
+.workspace .features .feature-list > button:hover {padding-left:18px;background:var(--row-hover)}
+.workspace .features .feature-list > button > svg:first-child {background:color-mix(in srgb,var(--ink) 6%,transparent);height:19px;width:19px;padding:9px;border-radius:12px;flex:none}
+.workspace .features .feature-list > button:not(:last-child)::after {left:70px;right:19px;background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.workspace .features .feature-list > button .push {width:16px;height:16px;flex:none}
+@media (max-width:1120px) {
+  html:not([data-android]) .workspace .settings.features {grid-template-columns:minmax(0,1fr);max-width:860px;gap:24px}
+}
+html:not([data-android]) .workspace .collection {padding-block:12px clamp(22px,2.3vw,38px);gap:clamp(20px,2.2vw,42px)}
+.workspace .collection > :not(.art,.blank-art) {min-width:0}
+.workspace .collection .actions-line {flex-wrap:wrap;row-gap:8px}
+.workspace .collection h1 {line-height:1.25;text-wrap:balance}
+.workspace .collection p {font-size:14px;margin:10px 0 18px;font-variant-numeric:tabular-nums}
+.workspace .collection :is(.secondary,.primary) {min-height:40px;white-space:nowrap}
+.workspace .library-controls {margin:0 0 10px;justify-content:flex-start;align-items:center;gap:10px 18px}
+.workspace .library-controls .library-find {height:39px;max-width:clamp(300px,28vw,450px);flex:1 1 235px;border-radius:14px}
+.workspace .library-controls .library-summary {margin:0;padding:0;display:flex;align-items:center;gap:10px;line-height:1.35;min-height:34px}
+.workspace .library-controls .library-summary span::after {content:none}
+.workspace .library-controls .library-summary button {margin:0;white-space:nowrap}
+.workspace .library-controls .library-order {margin-left:auto;flex-wrap:nowrap;flex:none;gap:6px}
+.workspace .library-order .picker,.workspace .library-order>.icon {border-radius:12px;min-height:36px}
+.workspace .library-order .picker {background:var(--control-fill);border:1px solid var(--control-line)}
+.workspace .library-order .picker:hover,.workspace .library-order>.icon:hover {background:var(--row-hover)}
+@media (min-width:1080px) {
+  html:not([data-android]) .page:has(> .library-controls) {
+    --collection-cols:minmax(0,1.55fr) minmax(0,1fr) minmax(0,1fr) 35px 55px 34px;
+    --collection-gap:clamp(14px,1.35vw,28px);
+  }
+  .workspace .page:has(> .library-controls) > .songs > .song,
+  .workspace .page:has(> .library-controls) > .library-columns {
+    display:grid;
+    grid-template-columns:var(--collection-cols);
+    column-gap:var(--collection-gap);
+    align-items:center;
+  }
+  .workspace .library-columns {
+    margin:0 0 6px;
+    padding:0;
+    min-height:39px;
+    border-bottom:1px solid color-mix(in srgb,var(--ink) 11%,transparent);
+  }
+  .library-columns .list-sort {
+    display:inline-flex;align-items:center;justify-content:flex-start;gap:5px;min-width:0;
+    white-space:nowrap;width:fit-content;height:34px;line-height:1.4;color:var(--muted);font-size:13px;font-weight:500;
+  }
+  .library-columns .list-sort:is(:hover,[aria-pressed=true]) {color:var(--ink)}
+  .library-columns .list-sort svg {flex:none}
+  .library-columns .by-duration {justify-self:center;justify-content:center}
+}
+@media (min-width:1640px) {
+  html:not([data-android]) .workspace .viewport .preferences {grid-template-columns:clamp(208px,11vw,248px) minmax(0,1fr)}
+  .workspace .viewport .preferences .settings-index h1,.workspace .viewport .preferences .settings-heading h2 {font-size:26px}
+  .workspace .preferences .settings-index.findable .settings-nav button {font-size:15px}
+  .workspace .collection > :is(.art,.blank-art) {width:clamp(180px,9vw,225px);border-radius:22px}
+  .workspace .collection h1 {font-size:clamp(38px,2.05vw,51px)}
+  .workspace .library-controls .library-find {height:43px}
+  .workspace .features .feature-list > button {min-height:76px;font-size:16px}
+  .workspace .settings.features h2 {font-size:18px}
+}
+@media (min-width:2460px) {
+  html:not([data-android]) .workspace .viewport > .page:has(> :is(.collection,.preferences,.features,.local-welcome,.library-controls)) {margin-inline:auto}
+  html:not([data-android]) .workspace .topbar {padding-left:max(var(--gutter),calc((100% - var(--page-limit))/2 + var(--gutter)))}
+}
+@media (max-width:1079px) {
+  .workspace .library-controls {gap:8px 12px}
+  .workspace .library-controls .library-summary {order:3;flex-basis:100%;min-height:23px}
+}
+@media (max-width:950px) {
+  html:not([data-android]) .workspace .viewport .preferences {grid-template-columns:149px minmax(0,1fr);gap:22px}
+  .workspace .library-controls .library-find {flex-basis:180px}
+}
+/* 亚克力下使用同一套半透明中性色。弹层、菜单和图片不继承底板透明度。 */
+.shell[data-material=acrylic] {
+  --glass-fill:color-mix(in srgb,var(--bg) 45%,transparent);
+  --glass-input:color-mix(in srgb,var(--bg) 52%,transparent);
+  --glass-line:color-mix(in srgb,var(--ink) 10%,transparent);
+  --glass-hover:color-mix(in srgb,var(--ink) 8%,transparent);
+}
+html[data-theme=dark] .shell[data-material=acrylic] {
+  --glass-fill:color-mix(in srgb,var(--surface) 57%,transparent);
+  --glass-input:color-mix(in srgb,var(--ink) 10%,transparent);
+  --glass-line:color-mix(in srgb,var(--ink) 11%,transparent);
+  --glass-hover:color-mix(in srgb,var(--ink) 10%,transparent);
+}
+html:not([data-android]) .shell[data-material=acrylic] .workspace {
+  --group-fill:var(--glass-fill);
+  --control-fill:var(--glass-input);
+  --control-line:var(--glass-line);
+  --row-hover:var(--glass-hover);
+}
+.shell[data-material=acrylic] > :is(.sidebar,.workspace),
+.shell[data-material=acrylic]:not(:has(.immersive)) > .playerbar {
+  --muted:color-mix(in srgb,var(--ink) 77%,transparent);
+  --line:var(--glass-line);
+}
+.shell[data-material=acrylic] .shell-art::after {background:color-mix(in srgb,var(--bg) 14%,var(--glass))}
+.shell[data-material=acrylic] .workspace :is(.search form,.library-find,.collection .secondary,.topbar .secondary,.settings-find) {
+  background:var(--glass-input);border:1px solid var(--glass-line);box-shadow:none;
+}
+.shell[data-material=acrylic] .workspace :is(.library-find,.search form) input::placeholder {color:var(--muted);opacity:.9}
+.shell[data-material=acrylic] .workspace :is(.search form,.library-find,.settings-find):focus-within {
+  background:color-mix(in srgb,var(--surface) 80%,transparent);
+  border-color:color-mix(in srgb,var(--ink) 24%,transparent);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--ink) 6%,transparent)
+}
+.shell[data-material=acrylic] .workspace .collection .secondary:hover {background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.shell[data-material=acrylic] .workspace .song:is(:hover,:focus-within) {background:var(--glass-hover)}
+.shell[data-material=acrylic] .workspace .song.current {background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.shell[data-material=acrylic] .workspace .song :is(.artist,.album-name,time),.shell[data-material=acrylic] .workspace .collection p {color:var(--muted)}
+.shell[data-material=acrylic] .workspace .preferences {--pref-fill:var(--glass-fill);--pref-control:var(--glass-input);--muted:color-mix(in srgb,var(--ink) 78%,transparent)}
+.shell[data-material=acrylic] .workspace .preferences .language-preference .choices {--mark-fill:color-mix(in srgb,var(--surface) 55%,transparent);--mark-shadow:0 1px 5px #0001}
+.shell[data-material=acrylic] .workspace .settings-index .settings-nav button[aria-pressed=true] {color:var(--ink)}
+.shell[data-material=acrylic] .workspace .settings-index .settings-nav button:not([aria-pressed=true]):hover {background:color-mix(in srgb,var(--ink) 4.5%,transparent)}
+.shell .immersive.style-focus .sleeve-artist {max-width:min(36vw,410px);flex:0 1 auto}
+.shell .immersive.style-focus .sleeve h1 {max-width:min(55vw,680px)}
+
+/* 窄侧栏给编辑入口保留完整的命中区域，折叠时只显示图标。 */
+@media (min-width:831px) and (max-width:1200px) {
+  html:not([data-android]) .shell:not(.collapsed) .sidebar .side-top {padding-left:9px}
+  html:not([data-android]) .shell:not(.collapsed) .sidebar .brand {gap:9px;font-size:18px}
+  html:not([data-android]):lang(en) .shell:not(.collapsed) .sidebar .brand {font-size:16px;gap:7px}
+  html:not([data-android]):lang(en) .shell:not(.collapsed) .sidebar .brand img {width:27px;height:27px}
+}
+@media (max-width:830px) {
+  html:not([data-android]) .sidebar .edit-side {display:none}
+}

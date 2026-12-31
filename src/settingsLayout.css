@@ -870,3 +870,14 @@
     gap: 9px;
   }
 }
+
+/* 设置搜索保留独立滚动的分类和内容区域。 */
+.viewport .preferences .settings-index.findable { grid-template-rows:var(--pref-h) auto minmax(0,1fr) }
+.settings-index .settings-find {display:flex;align-items:center;gap:7px;height:36px;padding:0 9px 0 12px;margin:0 8px 10px 0;border:1px solid transparent;border-radius:12px;background:var(--pref-fill);color:var(--muted)}
+.settings-index .settings-find:focus-within {border-color:color-mix(in srgb,var(--ink) 32%,transparent)}
+.settings-index .settings-find svg {flex:none}
+.settings-index .settings-find input:not([type=range],[type=checkbox]) {width:0;min-width:0;flex:1;height:100%;padding:0;background:transparent;color:var(--ink);outline:none;border:0;box-shadow:none;font-size:13px;border-radius:0}
+.settings-index .settings-find button {display:grid;place-items:center;width:20px;height:20px;border-radius:50%}
+.settings-index .settings-find button:hover {background:var(--soft)}
+.settings-index .settings-miss {padding:15px 10px;font-size:13px;color:var(--muted);text-wrap:balance}
+.viewport .preferences .settings-index.findable .settings-nav button {min-height:clamp(34px,calc((100cqh - 28px) / 14),44px)}

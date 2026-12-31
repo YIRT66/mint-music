@@ -4,6 +4,8 @@ use std::{
     fs,
     hash::{Hash, Hasher},
     path::{Path, PathBuf},
+    sync::Mutex,
+    time::{Duration, Instant},
 };
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::DialogExt;
@@ -25,7 +27,45 @@ fn supported(path: &Path) -> bool {
             .is_some_and(|x| EXTENSIONS.contains(&x.to_ascii_lowercase().as_str()))
 }
 
-// 只扫描用户在系统对话框里选定的目录。跳过符号链接和 Windows 目录联接，避免循环和越界。
+// 拖入项必须来自系统的真实投放事件。网页只能消费一次，不能提交任意文件路径。
+#[derive(Default)]
+pub struct DroppedPaths(Mutex<Option<(Instant, Vec<PathBuf>)>>);
+
+pub fn remember_drop(app: &AppHandle, paths: &[PathBuf]) {
+    if let Some(drops) = app.try_state::<DroppedPaths>() {
+        if let Ok(mut guard) = drops.0.lock() {
+            *guard = Some((Instant::now(), paths.to_vec()));
+        }
+    }
+}
+
+fn take_drop(app: &AppHandle) -> Result<Vec<PathBuf>, String> {
+    let state = app.state::<DroppedPaths>();
+    let (_, paths) = state.0.lock().map_err(|_| "请重新拖入文件")?
+        .take().filter(|(at, _)| at.elapsed() < Duration::from_secs(20))
+        .ok_or("拖入的文件已失效，请重新拖入")?;
+    let mut selected = Vec::new();
+    for path in paths {
+        let Ok(metadata) = path.symlink_metadata() else { continue };
+        if metadata.is_symlink() { continue }
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            if metadata.file_attributes() & 0x400 != 0 { continue }
+        }
+        if metadata.is_dir() {
+            selected.extend(scan_folder(path));
+        } else if supported(&path) {
+            selected.push(path);
+        }
+    }
+    if selected.is_empty() {
+        return Err("没有找到可导入的音频文件".into());
+    }
+    Ok(selected)
+}
+
+// 只扫描用户选定或拖入的目录。跳过符号链接和 Windows 目录联接，避免循环和越界。
 fn scan_folder(root: PathBuf) -> Vec<PathBuf> {
     let mut stack = vec![root];
     let mut files = Vec::new();
@@ -78,6 +118,7 @@ pub async fn local_files(
     app: AppHandle,
     pick: bool,
     folder: Option<bool>,
+    dropped: Option<bool>,
     remove: Option<String>,
 ) -> Result<Vec<SongFile>, String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -91,7 +132,9 @@ pub async fn local_files(
             vec![]
         };
         let folder = folder.unwrap_or(false);
-        let selected = if folder {
+        let selected = if dropped.unwrap_or(false) {
+            take_drop(&app)?
+        } else if folder {
             match app
                 .dialog()
                 .file()

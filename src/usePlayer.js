@@ -1,3 +1,4 @@
+import { anySignal } from "./abortSignals.mjs";
 import { alternatives, preferred } from "./entitlements.mjs";
 import { report } from "./diagnostics";
 import { searchPage } from "./cache";
@@ -367,7 +368,7 @@ export function usePlayer({
         (error) => ({ error }),
       );
       const lookup = new AbortController();
-      const signal = AbortSignal.any([controller.signal, lookup.signal]);
+      const signal = anySignal([controller.signal, lookup.signal]);
       const matches = alternatives(track, statuses, prefs, searchPage, signal);
       // 已有有效地址时只给会员搜索一个短暂的优先窗口。原音源失败仍等完整搜索。
       const ready = primary.then(async (result) => {

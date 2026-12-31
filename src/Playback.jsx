@@ -1,5 +1,10 @@
+import { RotateButton } from "./AndroidUI";
+import { android } from "./androidBridge.mjs";
 import { SlidingGroup } from "./SlidingGroup";
-import { useEffect, useRef, useState, useMemo } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useMemo, useDeferredValue } from "react";
+import { filterTracks } from "./libraryView.mjs";
+import { useWindowedRows } from "./useWindowedRows";
+import "./playQueue.css";
 import {
   Play,
   Pause,
@@ -24,6 +29,10 @@ import {
   LoaderCircle,
   X,
   LocateFixed,
+  Pin,
+  PinOff,
+  Search,
+  Undo2,
   FilePlus2,
   Mic2,
   MonitorPlay,
@@ -44,42 +53,87 @@ import { Backdrop, DesignButton } from "./PlayerDesign";
 
 export function Timeline({ audio, current }) {
   const { t } = useUI();
-  const [position, setPosition] = useState(0),
-    [length, setLength] = useState(0);
-  useEffect(() => {
+  const [position, setPosition] = useState(0);
+  const [length, setLength] = useState(0);
+  const [draft, setDraft] = useState(null);
+  const drag = useRef(null), tip = useRef(null);
+  useLayoutEffect(() => {
+    drag.current = null;
+    setDraft(null);
+    if (tip.current) tip.current.hidden = true;
     function time() {
-      setPosition(audio.currentTime || 0);
+      if (!drag.current) setPosition(audio.currentTime || 0);
       setLength(Number.isFinite(audio.duration) ? audio.duration : 0);
     }
     time();
-    const events = [
-      "timeupdate",
-      "durationchange",
-      "loadedmetadata",
-      "emptied",
-    ];
-    events.forEach((k) => audio.addEventListener(k, time));
-    return () => events.forEach((k) => audio.removeEventListener(k, time));
-  }, [audio, current]);
+    const events = ["timeupdate","seeking","seeked","durationchange","loadedmetadata","emptied"];
+    events.forEach(k => audio.addEventListener(k, time));
+    return () => events.forEach(k => audio.removeEventListener(k, time));
+  }, [audio,current.id]);
   const max = length || current.duration || 1;
+  const at = Math.min(max,Math.max(0,draft ?? position));
+  function preview(e) {
+    const node=tip.current;
+    if (!node || !length || android) return;
+    const slider=e.currentTarget, rect=slider.getBoundingClientRect();
+    const ratio=Math.max(0,Math.min(1,(e.clientX-rect.left)/Math.max(1,rect.width)));
+    const value=drag.current?.value ?? length*ratio;
+    node.textContent=formatTime(value);
+    node.style.left=(slider.offsetLeft + Math.min(rect.width-8,Math.max(8,rect.width*value/length)))+"px";
+    node.hidden=false;
+  }
+  function seek(value) {
+    if (!length) return;
+    const next = Math.min(length,Math.max(0,value));
+    setPosition(next);
+    audio.currentTime=next;
+  }
+  function finish(e,cancel) {
+    if (tip.current) tip.current.hidden = true;
+    const pending = drag.current;
+    if (!pending || (e.pointerId != null && pending.id !== e.pointerId)) return;
+    drag.current = null;
+    setDraft(null);
+    if (!cancel && pending.value != null) seek(pending.value);
+    else setPosition(audio.currentTime || 0);
+  }
   return (
-    <div className="timeline">
-      <small>{formatTime(position)}</small>
+    <div className="timeline" data-scrub={draft!=null ? "true" : undefined}>
+      <small>{formatTime(at)}</small>
       <input
         aria-label={t("播放进度", "Seek")}
-        type="range"
-        step=".1"
-        min="0"
-        max={max}
-        value={Math.min(max, position)}
-        disabled={!length}
-        style={{ "--played": (position / max) * 100 + "%" }}
-        onChange={(e) => (audio.currentTime = +e.currentTarget.value)}
+        aria-valuetext={formatTime(at) + " / " + formatTime(length || current.duration || 0)}
+        type="range" step=".1" min="0" max={max} value={at} disabled={!length}
+        style={{ "--played": (at / max) * 100 + "%" }}
+        onPointerDown={e=>{
+          if (e.button !== 0 || !e.isPrimary) return;
+          drag.current = {id:e.pointerId,value:null};
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          preview(e);
+        }}
+        onPointerMove={preview}
+        onPointerLeave={()=>{if(!drag.current && tip.current) tip.current.hidden=true;}}
+        onPointerUp={e=>finish(e,false)}
+        onPointerCancel={e=>finish(e,true)}
+        onLostPointerCapture={e=>finish(e,true)}
+        onBlur={e=>finish(e,true)}
+        onKeyDown={e=>{
+          if(e.key==="Escape" && drag.current){e.preventDefault();e.stopPropagation();finish(e,true);}
+        }}
+        onChange={e=>{
+          const next=+e.currentTarget.value;
+          if (!drag.current) {seek(next);return;}
+          drag.current.value=next;
+          if (tip.current) tip.current.textContent=formatTime(next);
+          setDraft(next);
+        }}
       />
       <small>{formatTime(length || current.duration || 0)}</small>
+      {!android && <output hidden aria-hidden="true" className="seek-time" ref={tip}/>}
     </div>
   );
 }
+
 export function Bar({
   commentsOpen,
   changeRadioOrder,
@@ -256,7 +310,7 @@ export function Bar({
         >
           <Orbit />
         </Icon>
-        <Icon label={t("展开播放器", "Expand player")} onClick={showLyrics}>
+        <Icon label={lyrics ? t("收起播放器", "Collapse player") : t("展开播放器", "Expand player")} onClick={showLyrics}>
           {lyrics ? <Minimize2 /> : <Maximize2 />}
         </Icon>
       </div>
@@ -290,6 +344,13 @@ export function Lyrics({
     setManual(false);
     setFileError("");
   }, [current]);
+  const manualTimer = useRef(null);
+  useEffect(() => () => clearTimeout(manualTimer.current),[current.id]);
+  function browseLyrics() {
+    setManual(true);
+    clearTimeout(manualTimer.current);
+    manualTimer.current = setTimeout(()=>setManual(false),5200);
+  }
   const tokens = useMemo(
     () =>
       lines.map((l, i) =>
@@ -315,7 +376,8 @@ export function Lyrics({
       }
       lastTick = tick;
       const i = lyricIndexAt(lines, now);
-      if (i !== last) {
+      const rowChanged = i !== last;
+      if (rowChanged) {
         last = i;
         setActive(i);
       }
@@ -338,7 +400,8 @@ export function Lyrics({
           }
         });
       }
-      if (timed && !audio.paused) frame = requestAnimationFrame(draw);
+      // 暂停拖动时新行要等 React 挂载字词后再刷新一次。
+      if (timed && (!audio.paused || (rowChanged && i >= 0))) frame = requestAnimationFrame(draw);
     };
     const start = () => {
       cancelAnimationFrame(frame);
@@ -402,6 +465,7 @@ export function Lyrics({
   return (
     <div
       className={"immersive style-" + layout + (exiting ? " exiting" : "")}
+      data-playing={p.playing ? "yes" : "no"}
       style={{ "--lyric-scale": prefs.lyricScale / 100 }}
     >
       <Backdrop track={current} />
@@ -409,7 +473,7 @@ export function Lyrics({
         <Icon label={t("收起", "Collapse")} onClick={close}>
           <ChevronDown />
         </Icon>
-        <SlidingGroup className="layout-switch">
+        <SlidingGroup className="layout-switch" aria-label={t("播放样式","Player layout")}>
           {[
             ["cover", ImageIcon, t("封面模式", "Artwork")],
             ["vinyl", Disc3, t("黑胶模式", "Vinyl")],
@@ -422,12 +486,22 @@ export function Lyrics({
               onClick={() => update({ playerStyle: id })}
             >
               <I />
+              {fullscreen && !android && <span>{id==="cover"?t("封面","Artwork"):id==="vinyl"?t("黑胶","Vinyl"):t("歌词","Lyrics")}</span>}
             </Icon>
           ))}
           <Icon label={t("舞台模式", "Stage mode")} onClick={enterStage}>
             <Orbit />
+            {fullscreen && !android && <span>{t("舞台","Stage")}</span>}
           </Icon>
+        </SlidingGroup>
+        <div className="lyric-tools">
           <DesignButton track={current} onOpen={onOpenDesign} />
+          {fullscreen && !android && (
+            <Icon aria-pressed={!prefs.autoHidePlayer} label={prefs.autoHidePlayer ? t("固定播放控件","Pin controls") : t("自动隐藏控件","Auto-hide controls")} onClick={()=>update({autoHidePlayer:!prefs.autoHidePlayer})}>
+              {prefs.autoHidePlayer ? <Pin /> : <PinOff />}
+            </Icon>
+          )}
+          <RotateButton />
           <Icon
             label={
               fullscreen
@@ -438,11 +512,11 @@ export function Lyrics({
           >
             {fullscreen ? <Minimize /> : <Maximize />}
           </Icon>
-        </SlidingGroup>
+        </div>
         {!fullscreen && <WindowButtons />}
       </div>
-      <div className="lyric-body">
-        <div className="sleeve" key={current.id}>
+      <div className="lyric-body" key={"now:" + current.id}>
+        <div className="sleeve">
           {layout === "vinyl" ? (
             <div
               className="record-disc"
@@ -467,8 +541,8 @@ export function Lyrics({
             <div
               ref={scroll}
               className="verse"
-              onWheel={() => setManual(true)}
-              onTouchMove={() => setManual(true)}
+              onWheel={browseLyrics}
+              onTouchMove={browseLyrics}
             >
               {lines.map((l, i) => (
                 <button
@@ -558,61 +632,89 @@ export function Lyrics({
 }
 
 export function Queue({ player: p, close }) {
-  const list = useRef(null);
-  useEffect(() => {
-    const node = list.current?.querySelector(".selected");
-    if (node) node.scrollIntoView({ block: "center" });
-  }, [p.current.id]);
   const { t } = useUI();
+  const [query,setQuery] = useState("");
+  const [undo,setUndo] = useState(null);
+  const [locate,setLocate] = useState(0);
+  const input = useRef(null);
+  const deferred = useDeferredValue(query);
+  const rows = useMemo(() => filterTracks(p.queue,deferred), [p.queue,deferred]);
+  const index = useMemo(() => rows.findIndex(track => track.id === p.current.id),[rows,p.current.id]);
+  const {ref,start,end,before,after,center} = useWindowedRows(rows.length,true);
+  const last = useRef({});
+
+  useLayoutEffect(() => {
+    const previous = last.current;
+    if (query !== deferred) return;
+    if (!deferred && (previous.id !== p.current.id || previous.locate !== locate || previous.query))
+      center(index);
+    else if (previous.query !== deferred && ref.current) ref.current.scrollTop = 0;
+    last.current = {id:p.current.id,locate,query:deferred};
+  }, [locate,p.current.id,deferred,query,center,index,ref]);
+
+  useEffect(() => {
+    if (!undo) return;
+    if (p.queue !== undo.after) {
+      setUndo(null);
+      return;
+    }
+    const timer = setTimeout(()=>setUndo(null),6500);
+    return () => clearTimeout(timer);
+  },[undo,p.queue]);
+
+  function change(after) {
+    setUndo({before:p.queue,after});
+    p.changeQueue(after);
+  }
+  function goCurrent() {
+    setQuery("");
+    setLocate(n=>n+1);
+  }
+
   return (
     <>
-      <button
-        className="scrim"
-        aria-label={t("收起队列", "Hide queue")}
-        onClick={close}
-      />
-      <aside className="drawer">
+      <button className="scrim" aria-label={t("收起队列", "Hide queue")} onClick={close} />
+      <aside className="drawer music-queue" aria-label={t("播放队列","Play queue")}>
         <header>
-          <h2>
-            {t("播放队列", "Queue")} <small>{p.queue.length}</small>
-          </h2>
-          <button
-            className="link push"
-            onClick={() => p.changeQueue([p.current])}
-          >
-            {t("清空其他", "Clear others")}
-          </button>
-          <Icon label={t("关闭", "Close")} onClick={close}>
-            <X />
-          </Icon>
+          <h2>{t("播放队列", "Queue")} <small>{deferred ? rows.length + " / " : ""}{p.queue.length}</small></h2>
+          {undo && p.queue === undo.after ?
+            <button className="link push" onClick={()=>{p.changeQueue(undo.before);setUndo(null);}}><Undo2 size={15}/>{t("撤销", "Undo")}</button> :
+            <button className="link push" disabled={p.queue.length<2 || !p.current.id}
+              onClick={()=>change([p.current])}>{t("清空其他", "Clear others")}</button>}
+          <Icon label={t("关闭", "Close")} onClick={close}><X /></Icon>
         </header>
-        <div ref={list}>
-          {p.queue.map((track) => (
-            <div
-              key={track.id}
-              className={
-                "queue-row " + (p.current.id === track.id ? "selected" : "")
-              }
-            >
-              <button onClick={() => p.play(track, p.queue, p.radio)}>
+        <section className="queue-tools">
+          <label className="library-find">
+            <Search size={16}/>
+            <input ref={input} value={query} maxLength={160} placeholder={t("搜索播放队列","Search queue")}
+              aria-label={t("搜索播放队列","Search queue")} onChange={e=>setQuery(e.target.value)}
+              onKeyDown={e=>{
+                if(e.nativeEvent.isComposing || e.key!=="Escape")return;
+                e.preventDefault(); e.stopPropagation();
+                if(query)setQuery("");else close();
+              }}/>
+            {query && <Icon label={t("清除搜索","Clear search")} onClick={()=>{setQuery("");input.current?.focus();}}><X size={15}/></Icon>}
+          </label>
+          <Icon label={t("定位当前歌曲","Locate current track")} disabled={!p.current.id} onClick={goCurrent}><LocateFixed size={18}/></Icon>
+        </section>
+        <div className="queue-scroll" ref={ref} role="list">
+          {before>0 && <div aria-hidden="true" style={{height:before}}/>}
+          {rows.slice(start,end).map((track,i)=>{
+            const active = p.current.id === track.id;
+            return <div key={track.id} role="listitem" aria-posinset={start+i+1} aria-setsize={rows.length}
+              className={"queue-row " + (active ? "selected" : "")}>
+              <button aria-current={active?"true":undefined} title={track.title}
+                onClick={()=>active ? p.toggle() : p.play(track,p.queue,p.radio)}>
                 <Art track={track} />
-                <span className="details">
-                  <strong>{track.title}</strong>
-                  <small>{track.artist}</small>
-                </span>
+                <span className="details"><strong>{track.title}</strong><small>{track.artist}</small></span>
+                {active && <span className="queue-now" data-playing={p.playing} aria-label={p.playing?t("正在播放","Playing"):t("已暂停","Paused")}><i/><i/><i/></span>}
               </button>
-              {p.current.id !== track.id && (
-                <Icon
-                  label={t("移出队列", "Remove from queue")}
-                  onClick={() =>
-                    p.changeQueue(p.queue.filter((v) => v.id !== track.id))
-                  }
-                >
-                  <X size={16} />
-                </Icon>
-              )}
-            </div>
-          ))}
+              {!active && <Icon label={t("移出队列", "Remove from queue")}
+                onClick={()=>change(p.queue.filter(v=>v.id!==track.id))}><X size={16}/></Icon>}
+            </div>;
+          })}
+          {after>0 && <div aria-hidden="true" style={{height:after}}/>}
+          {!rows.length && <p className="queue-empty" role="status">{query?t("队列中没有匹配的歌曲","No matches in this queue"):t("播放队列为空","Your queue is empty")}</p>}
         </div>
       </aside>
     </>

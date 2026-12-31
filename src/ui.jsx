@@ -143,7 +143,7 @@ export function artworkTile(track) {
     ? url.split("?")[0] + "?param=480y480"
     : url;
 }
-export function Art({ track, className = "", decoding, tile = false }) {
+export function Art({ track, className = "", decoding, tile = false, onLoad }) {
   const choices = covers(track),
     fallback = fallbackArt(track);
   const ref = useRef(null);
@@ -195,6 +195,7 @@ export function Art({ track, className = "", decoding, tile = false }) {
       ref={ref}
       key={src + albumId}
       decoding={decoding}
+      onLoad={onLoad}
       className={"art " + className}
       referrerPolicy={
         ["netease", "bilibili"].includes(track?.provider)

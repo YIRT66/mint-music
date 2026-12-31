@@ -1,3 +1,4 @@
+import { android } from "./androidBridge.mjs";
 import { SlidingGroup } from "./SlidingGroup";
 import { getWallCache } from "./wallCache.mjs";
 import { matches } from "./shortcuts.mjs";
@@ -116,8 +117,8 @@ function useWallCamera(wall, store, unit, enabled, reduced, fold) {
     const node = wall.current,
       root = node.closest(".mw");
     const world = node.querySelector(".mw-world");
-    const spine = root.querySelector(".mw-spine");
-    const foldButton = root.querySelector(".mw-fold");
+    const spine = !android && root.querySelector(".mw-spine");
+    const foldButton = !android && root.querySelector(".mw-fold");
     if (!enabled || !world) {
       if (spine) spine.style.transform = "";
       if (foldButton) foldButton.style.transform = "";
@@ -148,7 +149,7 @@ function useWallCamera(wall, store, unit, enabled, reduced, fold) {
       const dx = x * unit;
       world.style.transform = "translate3d(" + dx + "px," + y * unit + "px,0)";
       if (spine) spine.style.transform = "translate3d(" + dx + "px,0,0)";
-      const away = Math.abs(dx) > width / 2 - 80;
+      const away = !android && Math.abs(dx) > width / 2 - 80;
       if (root.hasAttribute("data-away") !== (away && !fold))
         root.toggleAttribute("data-away", away && !fold);
       if (foldButton)
@@ -360,10 +361,10 @@ const Mosaic = memo(function Mosaic({
   const compact = rows.length <= 3;
   const [box, setBox] = useState({ width: innerWidth, height: innerHeight });
   const unit = Math.max(
-    72,
-    Math.round(Math.min(box.height / 6.2, box.width / 9.6) * zoom),
+    android ? 46 : 72,
+    Math.round((android ? Math.min(box.height / 5.1,box.width / 5.8) : Math.min(box.height / 6.2, box.width / 9.6)) * zoom),
   );
-  const rail = fold ? 0 : Math.max(84, Math.min(112, box.width * 0.087));
+  const rail = android || fold ? 0 : Math.max(84, Math.min(112, box.width * 0.087));
   useLayoutEffect(() => {
     const observer = new ResizeObserver(([e]) => {
       const { width, height } = e.contentRect;
@@ -390,7 +391,7 @@ const Mosaic = memo(function Mosaic({
     if (compact || finite) return { tiles: [], nearby: [] };
     const out = [[], []],
       near = new Map(),
-      margin = 3.45;
+      margin = android ? 2.65 : 3.45;
     const l = -area.x - box.width / (2 * unit) - margin,
       r = -area.x + box.width / (2 * unit) + margin;
     const top = 1.5 - area.y - (box.height * 0.47) / unit - margin,
@@ -443,7 +444,7 @@ const Mosaic = memo(function Mosaic({
       tiles: out,
       nearby: [...near]
         .sort((a, b) => a[1] - b[1])
-        .slice(0, Math.min(240, Math.round((prefs.wallMemory || 96) * 1.65)))
+        .slice(0, Math.min(android ? 80 : 240, Math.round((prefs.wallMemory || 96) * 1.65)))
         .map(([i]) => i),
     };
   }, [area, box, unit, rows.length, finite, compact, prefs.wallMemory]);
@@ -452,13 +453,17 @@ const Mosaic = memo(function Mosaic({
       visible && prefs.preload && !navigator.connection?.saveData
         ? nearby.map((i) => rows[i]).filter(Boolean)
         : [];
-    getWallCache(prefs.wallMemory).warm(
+    const warm = () => getWallCache(prefs.wallMemory).warm(
       tracks.map((t) => [
         artworkTile(t),
         ["netease", "bilibili"].includes(t.provider),
       ]),
     );
-  }, [rows, nearby, visible, prefs.wallMemory, prefs.preload]);
+    // 快速连续拖动只预取最后一次落点，不和当前可见封面争用解码线程。
+    if (!android || !tracks.length || !area.leadX && !area.leadY) {warm();return;}
+    const delay = setTimeout(warm, 96);
+    return () => clearTimeout(delay);
+  }, [rows, nearby, visible, prefs.wallMemory, prefs.preload, area]);
   const landed = useRef(false);
   useLayoutEffect(() => {
     if (!visible || reduced || finite || compact || landed.current) return;

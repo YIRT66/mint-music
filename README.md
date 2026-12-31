@@ -5,7 +5,7 @@
 <p align="center">为 Windows 设计的音乐播放器。浏览封面墙，听本地收藏，让歌词随音乐登上屏幕。</p>
 
 <p align="center">
-  <a href="https://github.com/YIRT66/mint-music/releases/tag/v2.3.10">下载 2.3.10</a> · <a href="https://music.tyxowo.top/">官网</a> ·
+  <a href="https://github.com/YIRT66/mint-music/releases/tag/v2.3.11">下载 2.3.11</a> · <a href="https://music.tyxowo.top/">官网</a> ·
   <a href="https://github.com/YIRT66/mint-music/releases">版本记录</a> ·
   <a href="docs/architecture.md">架构与数据流</a>
 </p>
@@ -13,18 +13,22 @@
 <p align="center">
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-18241f?style=flat-square">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-08755a?style=flat-square">
-  <img alt="2.3.10" src="https://img.shields.io/badge/Windows-2.3.10-18241f?style=flat-square">
+  <img alt="2.3.11" src="https://img.shields.io/badge/Windows-2.3.11-18241f?style=flat-square">
 </p>
 
 薄荷音乐把本地文件、平台收藏和私人漫游放进同一个播放队列。关掉主窗口后，可以从系统托盘切歌，让桌面歌词留在屏幕上。直播或录制时，可以单独捕获 `MintAudio.exe`，保留通话和系统提示音原有的输出设备。
 
 [网页版](https://music.tyxowo.top/player) 可直接使用浏览器打开。游客可导入本地音频，登录后可访问在线曲库。
 
-## 2.3.10
+## 2.3.11
 
-[下载安装版](https://github.com/YIRT66/mint-music/releases/download/v2.3.10/MintMusic-Setup-2.3.10-x64.exe) · [下载免安装版](https://github.com/YIRT66/mint-music/releases/download/v2.3.10/MintMusic-Portable-2.3.10-x64.zip) · [SHA-256 校验值](https://github.com/YIRT66/mint-music/releases/download/v2.3.10/SHA256SUMS.txt)
+[下载安装版](https://github.com/YIRT66/mint-music/releases/download/v2.3.11/MintMusic-Setup-2.3.11-x64.exe) · [下载免安装版](https://github.com/YIRT66/mint-music/releases/download/v2.3.11/MintMusic-Portable-2.3.11-x64.zip) · [SHA-256 校验值](https://github.com/YIRT66/mint-music/releases/download/v2.3.11/SHA256SUMS.txt)
 
-点歌时同时准备音频输出和播放地址，随机播放会提前准备实际的下一首。新版还支持导入本地文件夹、随机漫游、右侧歌曲评论与哔哩哔哩收藏夹。在线曲目能否播放取决于对应平台的授权。
+切歌时，封面、歌名和歌词一起切换。此版本修复了上一首封面留在播放页、歌词被挤出屏幕的问题。大屏下的封面和歌词会随窗口调整，打开评论或播放队列时也会留出相应的空间。
+
+本地曲库支持拖入文件夹、按格式筛选和按列排序。长歌单只渲染可见区域及相邻的曲目。播放队列中可以搜索、定位当前歌曲，移除歌曲后也可以撤销。
+
+在「设置 → 外观与动效」可以预览纯英文启动动画，或切换到系统字体。在设置页按 `Ctrl + F` 可查找常用选项。
 
 在「设置 → 账号与音源」查看各平台的连接状态和会员标记，切换音源、导入喜欢的歌曲或打开平台歌单。平台返回多档音质时，可以从歌曲菜单选择。会员优先播放只匹配歌名、歌手和时长相符的版本，播放权限由平台确认。
 
@@ -63,7 +67,7 @@
 面向 **Windows 10 / 11 x64**，需要 WebView2 Runtime。前往 [发行页面](https://github.com/YIRT66/mint-music/releases/latest) 下载 Windows 安装程序，或将免安装 ZIP 完整解压到同一目录。当前发布的 Windows 文件未做 Authenticode 签名。可将下列命令输出与发行页提供的 SHA-256 比对。
 
 ```powershell
-Get-FileHash .\MintMusic-Setup-2.3.10-x64.exe -Algorithm SHA256
+Get-FileHash .\MintMusic-Setup-2.3.11-x64.exe -Algorithm SHA256
 ```
 
 ## 从源码构建
@@ -73,7 +77,7 @@ Get-FileHash .\MintMusic-Setup-2.3.10-x64.exe -Algorithm SHA256
 ```powershell
 git clone https://github.com/YIRT66/mint-music.git
 Set-Location mint-music
-git switch --detach v2.3.10
+git switch --detach v2.3.11
 npm ci
 npm run build:folia
 npm run desktop
@@ -88,6 +92,10 @@ npm run desktop
 | `npm run build` | 构建前端静态资源 |
 | `npm run package` | 构建 Windows NSIS 安装包，输出到 `src-tauri/target/release/bundle/nsis/` |
 
+## 界面资源
+
+启动字标由 [After Effects 脚本](design/startup/MintMusic.jsx) 绘制。深浅两套动画已随源码提供，日常构建无需安装 After Effects。界面默认使用 Inter 和 Noto Sans SC，字体按拉丁字符、常用中文与扩展字符分包。源码内含已生成的 WOFF2 文件，按需重新分包可使用 [字体处理脚本](tools/subset-ui-fonts.py)。
+
 ## 项目边界
 
 此仓库包含桌面客户端、音频进程和官网前端。线上账号、曲库同步与部分平台适配依赖独立运行的服务，服务端和运维配置不在仓库中。桌面版在编译时从 [config/client.json](config/client.json) 读取公开服务地址。浏览器开发代理可用 `MINT_DEV_SERVER` 指向兼容服务。本地文件播放无需账号。
@@ -96,6 +104,6 @@ npm run desktop
 
 ## 许可与致谢
 
-薄荷音乐原创部分保留 [MIT](LICENSE) 许可。感谢 [chthollyphile 和 Folia 贡献者](https://github.com/chthollyphile/folia-major) 提供歌词渲染器。Folia 和本项目的渲染器适配层采用 [GNU AGPL v3](integrations/folia-tools/LICENSE)，包含它们的 2.3.10 组合发行版按该许可提供。构建使用 [Tauri](https://tauri.app/)、[React](https://react.dev/)、[CPAL](https://github.com/RustAudio/cpal)、[GSAP](https://gsap.com/) 和 [Lucide](https://lucide.dev/)。第三方依赖和素材适用各自许可，详见 [素材与第三方声明](NOTICE.md)。
+薄荷音乐原创部分保留 [MIT](LICENSE) 许可。感谢 [chthollyphile 和 Folia 贡献者](https://github.com/chthollyphile/folia-major) 提供歌词渲染器。Folia 和本项目的渲染器适配层采用 [GNU AGPL v3](integrations/folia-tools/LICENSE)，包含它们的 2.3.11 组合发行版按该许可提供。构建使用 [Tauri](https://tauri.app/)、[React](https://react.dev/)、[CPAL](https://github.com/RustAudio/cpal)、[GSAP](https://gsap.com/) 和 [Lucide](https://lucide.dev/)。第三方依赖和素材适用各自许可，详见 [素材与第三方声明](NOTICE.md)。
 
 薄荷音乐是一款独立播放器，与所支持的平台无隶属关系。

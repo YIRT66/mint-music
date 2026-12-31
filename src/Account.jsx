@@ -1,3 +1,4 @@
+import { PasswordForm } from "./PasswordForm";
 import { useEffect, useState, useRef } from "react";
 import {
   RefreshCw,
@@ -19,6 +20,7 @@ import { membership } from "./entitlements.mjs";
 import { invalidateProvider } from "./cache";
 import { api } from "./platform";
 import { sources, load } from "./core.mjs";
+import { android, isNativeAndroid, phone } from "./androidBridge.mjs";
 import { MusicSite, siteKey } from "./MusicSite";
 import { Dialog, SourceIcon, useUI } from "./ui";
 
@@ -141,7 +143,13 @@ export function Policy({ accept, close, scope = "general", inline = false }) {
 function InlineLogin({ children, className }) {
   return <div className={className}>{children}</div>;
 }
-export function Login({ onClose, onSuccess, inline = false }) {
+export function Login({
+  onClose,
+  onSuccess,
+  inline = false,
+  initialForgot = false,
+}) {
+  const [forgot, setForgot] = useState(initialForgot);
   const { t } = useUI();
   const [showPassword, reveal] = useState(false),
     [attempt, retry] = useState(0);
@@ -212,7 +220,7 @@ export function Login({ onClose, onSuccess, inline = false }) {
           username: body.username.trim(),
           readProof: proof,
           deviceName: "薄荷音乐 2.3",
-          platform: "Windows",
+          platform: android ? "Android" : "Windows",
         },
       );
       await onSuccess(user);
@@ -224,6 +232,24 @@ export function Login({ onClose, onSuccess, inline = false }) {
     }
   }
   const Frame = inline ? InlineLogin : Dialog;
+  if (forgot)
+    return (
+      <Frame
+        className="auth-sheet password-sheet"
+        title={t("重置薄荷密码", "Reset password")}
+        onClose={busy ? null : onClose}
+      >
+        <PasswordForm
+          inline={inline}
+          onBusy={setBusy}
+          back={() => {
+            setForgot(false);
+            setErr("");
+            reveal(false);
+          }}
+        />
+      </Frame>
+    );
   return (
     <Frame
       className={"auth-sheet" + (read ? " reading" : "")}
@@ -238,7 +264,7 @@ export function Login({ onClose, onSuccess, inline = false }) {
         <img className="auth-mark" src="/mint.png" alt="" />
         <input
           name="username"
-          autoFocus
+          autoFocus={!android}
           aria-label={t("用户名", "Username")}
           autoComplete="username"
           placeholder={t("用户名", "Username")}
@@ -378,21 +404,33 @@ export function Login({ onClose, onSuccess, inline = false }) {
         >
           {busy ? "…" : create ? t("注册", "Register") : t("登录", "Sign in")}
         </button>
-        <button
-          className="link"
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            setCreate(!create);
-            reveal(false);
-            setProof("");
-            setErr("");
-          }}
-        >
-          {create
-            ? t("返回登录", "Back to sign in")
-            : t("创建账号", "Create an account")}
-        </button>
+        <div className="mint-auth-links">
+          {!create && (
+            <button
+              type="button"
+              className="link"
+              disabled={busy}
+              onClick={() => setForgot(true)}
+            >
+              {t("忘记密码", "Forgot password?")}
+            </button>
+          )}
+          <button
+            className="link"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setCreate(!create);
+              reveal(false);
+              setProof("");
+              setErr("");
+            }}
+          >
+            {create
+              ? t("返回登录", "Back to sign in")
+              : t("创建账号", "Create an account")}
+          </button>
+        </div>
       </form>
       {read && (
         <Policy
@@ -423,6 +461,8 @@ export function Platforms({
   changeSource,
 }) {
   const { t, sourceLabel, prefs, update } = useUI();
+  const [passwordMode, setPasswordMode] = useState("");
+  const [savingPassword, setSavingPassword] = useState(false);
   const [expanded, expand] = useState(""),
     [qr, setQr] = useState(null),
     [step, setStep] = useState(""),
@@ -472,6 +512,16 @@ export function Platforms({
   async function open(id) {
     clear();
     if (expanded === id) return;
+    if (isNativeAndroid && ["qq", "netease"].includes(id)) {
+      try {
+        await phone("platform", { provider: id });
+        await refresh();
+        notify(t("平台已关联", "Account linked"));
+      } catch (e) {
+        notify(e.message);
+      }
+      return;
+    }
     expand(id);
     if (qrSources.has(id)) await requestCode(id);
   }
@@ -641,6 +691,14 @@ export function Platforms({
               {user.username && "@" + user.username}
               {user.bio && " · " + user.bio}
             </p>
+            <button
+              className="mint-change-password"
+              type="button"
+              disabled={!!busy}
+              onClick={() => setPasswordMode("change")}
+            >
+              {t("修改密码", "Change password")}
+            </button>
           </div>
           <button
             className="session-exit"
@@ -658,6 +716,30 @@ export function Platforms({
             {t("退出登录", "Sign out")}
           </button>
         </div>
+      )}
+      {passwordMode && (
+        <Dialog
+          className="auth-sheet password-sheet"
+          title={
+            passwordMode === "change"
+              ? t("修改薄荷密码", "Change password")
+              : t("重置薄荷密码", "Reset password")
+          }
+          onClose={savingPassword ? null : () => setPasswordMode("")}
+        >
+          <PasswordForm
+            key={passwordMode}
+            change={passwordMode === "change"}
+            onBusy={setSavingPassword}
+            back={() => setPasswordMode("")}
+            onForgot={
+              passwordMode === "change"
+                ? () => setPasswordMode("reset")
+                : undefined
+            }
+            signedIn
+          />
+        </Dialog>
       )}
       <header className="platform-heading">
         <h2>{t("音乐平台", "Music services")}</h2>

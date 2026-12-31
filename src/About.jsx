@@ -37,6 +37,7 @@ export function About() {
       "Rust · Tauri 2 · CPAL · music-metadata",
     ],
     [t("界面与交互", "Interface"), "React · Vite · Lucide React"],
+    [t("界面字体", "Interface fonts"), "Inter · Noto Sans SC · SIL OFL 1.1"],
     [
       t("检索与缓存", "Search and storage"),
       "Fuse.js · pinyin-pro · idb-keyval",

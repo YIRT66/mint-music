@@ -496,6 +496,9 @@
   padding: 0 10px;
   border-radius: 13px;
   transition: background-color 0.18s;
+  /* 歌单很长时让 Chromium 跳过视口外的排版与绘制。保留行高，滚动位置不会跳动。 */
+  content-visibility: auto;
+  contain-intrinsic-size: var(--row);
 }
 .song:hover,
 .queue-row:hover {
@@ -838,6 +841,7 @@
     var(--brand) var(--fill, 0%),
     var(--muted) var(--fill, 0%)
   );
+  -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   white-space: pre-wrap;

@@ -1,3 +1,4 @@
+import { anySignal, timeoutSignal } from "./abortSignals.mjs";
 import { sources, sourceOf } from "./core.mjs";
 export function membership(row) {
   if (!(row?.authenticated ?? row?.connected)) return "offline";
@@ -161,8 +162,8 @@ export async function alternatives(track, statuses, prefs, search, signal) {
   )
     return [];
   const q = [track.title, track.artist].filter(Boolean).join(" ");
-  const timeout = AbortSignal.timeout(2700);
-  const combined = AbortSignal.any([signal, timeout]);
+  const timeout = timeoutSignal(2700);
+  const combined = anySignal([signal, timeout]);
   const result = [];
   for (let i = 0; i < ids.length && !combined.aborted; i += 2) {
     const matches = await Promise.all(

@@ -20,7 +20,7 @@ import {
   SkipBack,
   SkipForward,
 } from "lucide-react";
-import { Art, Icon, Toggle, useUI } from "./ui";
+import { Art, artwork, Icon, Toggle, useUI } from "./ui";
 import { Picker } from "./Picker";
 import { WorkshopPicker, useWorkshop } from "./WallpaperEngine";
 import "./design.css";
@@ -226,6 +226,35 @@ async function checkVideo(file, t) {
     URL.revokeObjectURL(url);
   }
 }
+// 保持上一个已解码的背景，等新封面可画再淡入。快速切歌也只保留一个旧图。
+function ArtworkWash({ track }) {
+  const { reduced } = useUI();
+  const key = artwork(track);
+  const previous = useRef(null);
+  const [loaded, setLoaded] = useState(null);
+  const [fade, setFade] = useState(false);
+  const timer = useRef();
+  useLayoutEffect(() => {
+    if (previous.current && previous.current.key !== key && !reduced) setFade(true);
+    return () => clearTimeout(timer.current);
+  }, [key,reduced]);
+  function reveal(event) {
+    const img = event.currentTarget;
+    if (!img.isConnected) return;
+    const value = {key,src: img.currentSrc || img.src};
+    previous.current = value;
+    if (!reduced && img.animate) {
+      img.animate([{opacity:0},{opacity:1}], {duration:465,easing:"cubic-bezier(.2,.65,.3,1)"});
+    }
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {setLoaded(value);setFade(false);},reduced ? 0 : 480);
+  }
+  return <>
+    {fade && !reduced && loaded && loaded.key !== key && <img className="wash-image wash-before" referrerPolicy="no-referrer" alt="" src={loaded.src} />}
+    <Art key={key} track={track} className="wash-image wash-current" decoding="async" onLoad={reveal}/>
+  </>;
+}
+
 export function Backdrop({ track, preview = false }) {
   const { prefs: p, reduced } = useUI();
   const photo = usePhoto(p.backdrop === "photo" ? p.photoRevision : 0);
@@ -289,7 +318,7 @@ export function Backdrop({ track, preview = false }) {
         style={{ background: backdrop }}
       >
         {mode === "cover" ? (
-          <Art key={track.id} className="wash-image" track={track} />
+          <ArtworkWash track={track} />
         ) : mode === "photo" ? (
           <img
             alt=""

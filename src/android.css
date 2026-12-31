@@ -1,0 +1,486 @@
+/* 安卓使用桌面主题变量。底部两行分别留给播放控制和导航。 */
+html[data-android],html[data-android] body,html[data-android] #root{height:100%;width:100%;min-width:0;min-height:0;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+html[data-android] *{scrollbar-width:none}
+html[data-android] *::-webkit-scrollbar{display:none}
+#root .shell{--nav:65px;--phonebar:0px;--side:0px;--bar:0px;position:relative;display:block;isolation:isolate;width:100%;height:100dvh;min-height:0;min-width:0;border-radius:0;overflow:hidden}
+#root .shell[data-has-track]{--phonebar:68px}
+#root .workspace{display:flex;flex-direction:column;position:absolute;inset:0 0 calc(var(--nav) + var(--phonebar));height:auto;min-height:0;min-width:0;width:100%;padding:0;margin:0;overflow:hidden}
+#root .topbar{flex:none;display:flex;height:64px;min-height:0;gap:10px;padding:10px 17px;min-width:0;position:relative;inset:auto;z-index:12}
+#root .topbar>.icon,#root .topbar>.grow,#root .window-buttons,#root .topbar .search kbd{display:none}
+#root .phone-mark{width:34px;height:40px;flex:none}
+#root .phone-mark img{width:32px;height:32px;border-radius:9px}
+#root .topbar .search{flex:1;min-width:0;width:auto;max-width:none;height:41px;position:relative;margin:0}
+#root .search input{font-size:14px;min-width:0;padding-inline-end:23px}
+#root .topbar .source-select,#root .topbar .guest-login{flex:none;width:auto;max-width:110px;font-size:13px;gap:5px;padding:0 5px;height:40px}
+#root .topbar .guest-login{padding:0 12px}
+#root .suggestions{position:fixed;inset:60px 10px auto;width:auto;max-height:calc(100dvh - 84px);overflow:auto;overscroll-behavior:contain}
+#root .viewport{flex:1;min-height:0;min-width:0;height:auto;margin:0;overflow:auto hidden;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-gutter:auto;padding:0}
+#root .viewport .page{width:100%;max-width:760px;min-width:0;margin:0 auto;padding:11px 18px 28px;overflow:visible}
+#root .page-title,#root .section-title h1,#root .page h1{font-size:26px;line-height:1.25;letter-spacing:-.65px}
+#root .page h2{font-size:20px;letter-spacing:-.35px}
+#root .page .section-title{margin:24px 0 13px;gap:8px;align-items:center}
+#root .phone-nav{display:flex;position:absolute;inset:auto 0 0;height:var(--nav);padding:5px 7px 6px;z-index:21;border-top:1px solid var(--line);background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(24px)}
+#root .phone-nav button{display:flex;flex:1;flex-direction:column;font-size:11px;gap:4px;color:var(--muted);border-radius:16px;font-weight:550}
+#root .phone-nav button[aria-current]{color:var(--ink);font-weight:750}
+#root .phone-nav button[aria-current] svg{stroke:var(--ink);fill:color-mix(in srgb,#04c797 26%,transparent);animation:mint-tab .38s cubic-bezier(.21,.88,.25,1.5)}
+@keyframes mint-tab{from{transform:translateY(3px) scale(.82)}to{transform:none}}
+#root .sidebar{display:flex;flex-direction:column;position:absolute;inset:0 auto 0 0;width:min(82vw,324px);max-width:none;min-width:0;height:100%;z-index:150;transform:translateX(-104%);visibility:hidden;transition:transform .32s cubic-bezier(.22,.83,.2,1),visibility .32s;background:var(--panel);padding:14px 13px;overflow:hidden}
+#root .shell[data-phone-menu] .sidebar{transform:translateX(0);visibility:visible}
+#root .phone-shade{position:absolute;inset:0;background:#0006;z-index:149;animation:phone-in .23s}
+#root .sidebar .nav-item{min-height:44px;font-size:15px}
+#root .sidebar nav{min-height:0;flex:1;overflow:auto}
+#root .sidebar .side-bottom{margin:0}
+#root .sidebar .side-top{height:54px}
+#root .phone-library{display:flex;flex-direction:column;gap:8px}
+#root .phone-me{display:flex;text-align:left;justify-content:start;gap:16px;padding:6px 0 19px;width:100%}
+#root .phone-me>span,#root .phone-me img{border-radius:50%;width:62px;height:62px;object-fit:cover;display:grid;place-items:center;background:var(--soft)}
+#root .phone-me>div{flex:1;min-width:0}
+#root .phone-me strong{font-size:24px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#root .phone-me small,#root .phone-list small{display:block;margin-top:4px;color:var(--muted)}
+#root .phone-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px 16px}
+#root .phone-shortcuts button{height:56px;border-bottom:1px solid var(--line);justify-content:start;font-weight:550;font-size:14px;gap:10px}
+#root .phone-shortcuts small{margin-left:auto}
+#root .phone-library h2{display:flex;justify-content:space-between;align-items:center;margin:14px 0 0}
+#root .phone-library h2 button{width:42px;height:42px}
+#root .phone-add,#root .phone-list{width:100%;justify-content:start;font-size:15px;min-height:54px;text-align:left;gap:14px}
+#root .phone-add>svg{color:var(--muted)}
+#root .phone-list img{width:48px;height:48px;border-radius:10px}
+#root .phone-list span{flex:1}
+#root .hero{height:clamp(170px,49vw,235px);border-radius:24px;min-height:0;padding:0;overflow:hidden}
+#root .hero .hero-copy{padding:0 24px;margin:0;left:0;max-width:100%}
+#root .hero h1{font-size:clamp(27px,8.25vw,37px);letter-spacing:-.9px;margin-bottom:18px}
+#root .hero .listen{height:39px;padding:0 15px;font-size:14px}
+#root .hero .next-set,#root .hero .roam-more{height:37px;width:37px}
+#root .hero .roam-more{right:15px;bottom:15px}
+#root .albums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px 11px}
+#root .albums button{width:100%;min-width:0}
+#root .albums img{border-radius:13px}
+#root .albums strong,#root .albums span{font-size:13px}
+#root .chart-grid{display:grid;grid-template-columns:1fr;gap:12px}
+#root .chart{padding:15px;min-width:0}
+#root .charts,#root .start-library{width:100%;max-width:none;min-width:0}
+#root .start-library{display:flex;flex-direction:column;margin-top:25px}
+#root .start-library button{flex:none;min-height:68px;width:100%;padding:10px 0}
+#root .collection{display:grid;grid-template-columns:78px minmax(0,1fr);gap:16px;align-items:center;min-height:0;margin:4px 0 20px;padding:0}
+#root .collection>.art,#root .collection>.blank-art{height:78px;width:78px;border-radius:16px;grid-column:1;grid-row:1 / 3}
+#root .collection>div:not(.blank-art){display:contents}
+#root .collection h1{align-self:end;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:24px;margin:0;min-width:0}
+#root .collection p{align-self:start;margin:-7px 0 0;font-size:13px}
+#root .collection .actions-line{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0}
+#root .actions-line button{font-size:13px;padding:0 13px;gap:6px;height:39px}
+#root .songs{margin:0;padding:0;max-width:100%;width:100%}
+#root .song{display:grid;grid-template-columns:minmax(0,1fr) 39px 35px;grid-template-rows:1fr 1fr;gap:0;align-items:center;height:65px;margin:0;padding:6px 0;border-radius:10px}
+#root .song .song-main{grid-row:1/3;grid-column:1;height:100%;min-width:0;gap:4px}
+#root .song .song-name{height:100%;display:flex;align-items:center;gap:12px;min-width:0;padding:0}
+#root .song .song-name strong{align-self:start;line-height:27px;font-size:15px;min-width:0;max-width:100%;font-weight:610}
+#root .song .small-art,#root .song .small-art .art{width:46px;height:46px;flex:none;border-radius:10px}
+#root .song>.artist{grid-row:2;grid-column:1;margin:0 0 0 58px;align-self:start;justify-self:start;max-width:calc(100% - 62px);position:relative;z-index:1;font-size:12px;line-height:21px;color:var(--muted)}
+#root .song>time,#root .song>.album-name{display:none}
+#root .song>.icon{grid-row:1/3;grid-column:2;opacity:1;visibility:visible;width:100%;height:42px}
+#root .song>.track-more{grid-column:3}
+#root .track-popover{position:fixed!important;inset:auto 8px 10px!important;max-height:78dvh;overflow:auto;width:auto;max-width:none;border-radius:24px;padding:12px;transform-origin:bottom}
+#root .track-popover>button{min-height:46px}
+#root .radio-header{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:4px 0 14px}
+#root .radio-header h1{flex:1;order:0;white-space:nowrap}
+#root .radio-count{font-size:12px;order:1}
+#root .radio-header button{order:2;height:36px;font-size:12px;padding:0 12px}
+#root .station{display:flex;min-height:0;height:auto;flex-direction:column;align-items:center;text-align:center;border-radius:25px;padding:24px 20px 20px;gap:15px}
+#root .station-art{width:min(55vw,250px);height:auto;aspect-ratio:1;flex:none}
+#root .station-art .art{width:100%;height:100%;border-radius:18px}
+#root .station-info{width:100%;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px}
+#root .station-source{margin:0;font-size:12px}
+#root .station-title{margin:5px 0}
+#root .station-title h2{font-size:23px;max-width:100%}
+#root .station .controls{justify-content:center;margin:6px auto 0;gap:19px}
+#root .toast{position:fixed;left:50%;bottom:calc(var(--phonebar) + var(--nav) + 14px);width:max-content;max-width:92%;z-index:230;font-size:13px}
+#root .empty{min-height:170px;max-width:100%;text-align:center;flex-wrap:wrap;padding:20px 10px}
+#root .local-start{max-width:100%;padding:20px 7px}
+#root .local-start p{max-width:100%;line-height:1.6}
+#root .failure{font-size:13px;overflow-wrap:anywhere}
+#root .page .tabs{white-space:nowrap;overflow-x:auto;max-width:100%;gap:16px;min-width:0}
+#root .tabs button{flex:none;font-size:14px}
+#root .mv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@keyframes phone-in{from{opacity:0}to{opacity:1}}
+@keyframes phone-sheet{from{opacity:.3;transform:translateY(32px)}to{opacity:1;transform:none}}
+/* 播放器与队列 */
+#root .shell:not([data-phone-playing]) .playerbar{position:absolute;inset:auto 10px calc(var(--nav) + 5px);display:flex;align-items:center;height:62px;min-height:0;width:auto;margin:0;gap:2px;padding:7px 10px;z-index:24;background:color-mix(in srgb,var(--surface) 92%,transparent);border-radius:20px;border:1px solid var(--line);box-shadow:0 4px 20px #0000000d;backdrop-filter:blur(24px);overflow:hidden}
+#root .playerbar .track-info{display:flex;min-width:0;flex:1;gap:10px;align-items:center;padding:0}
+#root .playerbar .now-art,#root .playerbar .now-art .art{height:44px;width:44px;min-width:44px;border-radius:12px}
+#root .playerbar .now-art>svg{display:none}
+#root .playerbar .details{flex:1;min-width:0;gap:3px}
+#root .playerbar .now-title{font-size:14px}
+#root .playerbar .now-artist{font-size:12px;opacity:.7}
+#root .playerbar .controls{display:flex;gap:0;align-items:center;justify-content:center;margin:0}
+#root .shell:not([data-phone-playing]) .playerbar .track-info>.icon,#root .shell:not([data-phone-playing]) .playerbar .controls>.mode,#root .shell:not([data-phone-playing]) .playerbar .controls>.icon:nth-child(2),#root .playerbar .extras>.icon,#root .playerbar .extras input,#root .shell:not([data-phone-playing]) .playerbar .timeline small{display:none}
+#root .shell:not([data-phone-playing]) .transport{display:flex;width:auto;min-width:0;flex:none;gap:0}
+#root .playerbar .extras{display:flex;gap:0;flex:none;min-width:0;justify-content:center}
+#root .playerbar .queue-button{display:flex;width:39px;height:42px;min-width:0;padding:0;gap:0;font-size:0;align-items:center;justify-content:center}
+#root .playerbar .queue-button svg{height:21px;width:21px}
+#root .playerbar .controls>.icon{width:40px;height:40px}
+#root .shell:not([data-phone-playing]) .playerbar .play{width:36px;height:36px}
+#root .shell:not([data-phone-playing]) .timeline{position:absolute;bottom:-1px;left:15px;right:15px;height:4px;width:auto;padding:0;margin:0;display:flex;pointer-events:none}
+#root .shell:not([data-phone-playing]) .timeline input{width:100%;height:3px!important;margin:0;opacity:.58}
+#root .shell:not([data-phone-playing]) .timeline input::-webkit-slider-thumb{opacity:0}
+#root .shell[data-phone-playing]{--nav:0px;--phonebar:177px;--bar:177px}
+#root .shell[data-phone-playing] .workspace{visibility:hidden}
+#root .shell[data-phone-playing] .playerbar{position:absolute;inset:auto 0 0;display:grid;grid-template-columns:minmax(0,1fr) 43px;grid-template-rows:46px 104px;height:177px;width:100%;padding:8px 23px 18px;gap:0 4px;border:0;background:transparent;box-shadow:none;z-index:52;backdrop-filter:none}
+#root .shell[data-phone-playing] .playerbar .track-info{width:auto;gap:4px}
+#root .shell[data-phone-playing] .playerbar .track-info>.icon{width:36px;height:41px;display:flex;flex:none}
+#root .shell[data-phone-playing] .playerbar .track-info>.now-art{display:none}
+#root .shell[data-phone-playing] .playerbar .details{text-align:left}
+#root .shell[data-phone-playing] .playerbar .now-title{font-size:17px;font-weight:700;line-height:1.4}
+#root .shell[data-phone-playing] .playerbar .now-artist{font-size:13px}
+#root .shell[data-phone-playing] .playerbar .extras{grid-column:2;grid-row:1}
+#root .shell[data-phone-playing] .playerbar .transport{display:flex;flex-direction:column-reverse;grid-column:1/-1;grid-row:2;gap:8px;min-width:0;width:100%;padding:0}
+#root .shell[data-phone-playing] .timeline{height:30px;gap:10px;display:flex;align-items:center;width:100%;padding:0}
+#root .shell[data-phone-playing] .timeline input{flex:1;min-width:0}
+#root .shell[data-phone-playing] .controls{width:100%;justify-content:space-between;gap:7px}
+#root .shell[data-phone-playing] .play{width:56px;height:56px}
+#root .shell[data-phone-playing] .controls>.icon{width:44px;height:44px;display:flex}
+#root .shell[data-phone-playing] .controls>.icon svg{width:21px;height:21px}
+#root .immersive{position:absolute;inset:0;width:100%;height:100%;min-width:0;min-height:0;padding:0;z-index:35}
+#root .immersive:not(.lyric-stage) .lyric-top{display:flex;position:absolute;inset:0 0 auto;width:auto;height:61px;align-items:center;gap:8px;padding:8px 13px;z-index:23}
+#root .lyric-top>.icon{width:39px;height:39px}
+#root .lyric-top .layout-switch{display:flex;align-items:center;gap:1px;max-width:calc(100vw - 74px);margin-left:auto;flex-shrink:1}
+#root .lyric-top .layout-switch .icon{width:clamp(32px,10vw,42px);height:36px;min-width:0;flex:none}
+#root .immersive:not(.lyric-stage) .lyric-body{position:absolute;inset:62px 0 179px;display:flex;padding:0 22px;flex-direction:column;align-items:center;width:auto;height:auto;max-width:none;max-height:none;gap:15px;margin:0;transform:none}
+#root .lyric-body .sleeve{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;width:100%;height:auto;max-width:100%;position:relative;margin:0;padding:0;inset:auto;transform:none}
+#root .lyric-body .sleeve>.art,#root .lyric-body .sleeve>.record-disc{width:min(79vw,41dvh,395px);height:min(79vw,41dvh,395px);max-width:100%;max-height:none;flex:none;object-fit:cover;margin:0}
+#root .lyric-body .sleeve>.art{border-radius:21px;box-shadow:0 22px 46px #0003}
+#root .lyric-body .sleeve>h1,#root .lyric-body .sleeve>.sleeve-artist,#root .immersive.style-focus .sleeve{display:none}
+#root .lyric-body .lyric-content{display:flex;position:relative;flex:1;min-height:0;width:100%;padding:0;margin:0;inset:auto;max-width:none;align-items:center;justify-content:center}
+#root .lyric-body .verse{width:100%;height:100%;max-width:none;max-height:none;min-height:0;overflow-y:auto;touch-action:pan-y;scrollbar-gutter:auto;padding-inline:0}
+#root .lyric-body .verse button{font-size:calc(19px * var(--lyric-scale));line-height:1.42;max-width:100%;padding:9px 1px;transform-origin:center;text-align:center;align-items:center}
+#root .lyric-body .verse button small{font-size:14px}
+#root .style-focus .lyric-body .verse button{font-size:calc(24px * var(--lyric-scale));padding:13px 1px}
+#root .lyric-body .no-lyrics{gap:10px;max-width:100%;font-size:14px}
+#root .lyric-body .no-lyrics>svg{display:none}
+#root .drawer,#root .shell .discussion-panel,#root #song-discussion{position:fixed;inset:auto 0 0;width:100%;height:min(82dvh,790px);max-width:100%;max-height:91dvh;z-index:180;border-radius:25px 25px 0 0;animation:phone-sheet .3s ease-out}
+#root .scrim{position:fixed;inset:0;z-index:175}
+html[data-android] body .design-pop{position:fixed!important;inset:auto 8px 12px!important;width:auto!important;height:auto!important;max-height:75dvh!important;overflow:auto!important;z-index:220!important;border-radius:23px;padding:18px!important}
+html[data-android] dialog[open]{max-width:calc(100vw - 24px);min-width:0;max-height:91dvh;border-radius:23px;overflow:auto}
+html[data-android] dialog .dialog-content{min-width:0;padding:12px 17px 19px;max-width:100%}
+html[data-android] .auth{min-width:0;width:100%;max-width:100%}
+/* 手机设置的分类横向滚动，详情独立滚动 */
+#root .viewport[data-view="settings"],#root .viewport[data-view="account"]{overflow:hidden}
+#root .viewport:is([data-view="settings"],[data-view="account"]) .page{height:100%;min-height:0;padding:6px 0 0;display:flex;flex-direction:column}
+#root .preferences{height:100%;width:100%;max-width:none;min-height:0;margin:0;padding:0;display:flex;flex-direction:column;gap:0;overflow:hidden}
+#root .settings-index{position:relative;display:block;inset:auto;width:100%;height:auto;max-height:none;flex:none;overflow:visible;padding:0}
+#root .settings-index h1{margin:0 18px 10px;padding:0;font-size:26px}
+#root .settings-nav{position:relative;display:flex;flex-direction:row;gap:5px;align-items:center;align-self:stretch;overflow-x:auto;overflow-y:hidden;max-width:100%;max-height:none;height:50px;padding:4px 17px;scroll-padding:16px;touch-action:pan-x;scrollbar-gutter:auto;mask:none}
+#root .settings-nav button{display:flex;flex:none;white-space:nowrap;width:auto;text-align:center;font-size:13px;padding:0 13px;height:37px;min-height:0;gap:6px;border-radius:14px}
+#root .settings-detail{display:flex;flex-direction:column;min-height:0;width:100%;flex:1;padding:0;margin:0;overflow:hidden}
+#root .settings-heading{display:flex;align-items:center;height:auto;flex:none;min-height:0;padding:16px 18px 14px;margin:0}
+#root .settings-heading h2{margin:0;font-size:20px}
+#root .settings-scroll{display:block;flex:1;min-height:0;width:100%;max-height:none;padding:0 17px 32px;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:auto;touch-action:pan-y}
+#root .settings.setting-page{width:100%;height:auto;max-width:none;min-width:0;overflow:visible;padding:0;margin:0}
+#root .settings .prefs-block,#root .settings .setting-line,#root .settings .toggle-line{min-width:0;max-width:100%}
+#root .setting-line,#root .toggle-line{font-size:14px;min-height:54px;gap:10px;flex-wrap:wrap}
+#root .setting-line .push,#root .toggle-line>.switch{margin-left:auto}
+#root .setting-line.volume-line{display:flex;flex-wrap:nowrap}
+#root .volume-line input{flex:1}
+#root .settings .layout-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#root .settings .layout-thumb{height:92px}
+#root .settings .design-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#root .settings .design-range,#root .settings .background-controls{min-width:0;width:100%}
+#root .settings .design-preview{min-height:130px;max-height:164px;min-width:0;max-width:100%;gap:16px;padding:18px}
+#root .settings .design-cover{width:90px;height:90px}
+#root .settings .design-bottom{display:flex;flex-wrap:wrap;gap:10px}
+#root .settings .design-preview>div{min-width:0}
+#root .settings .settings-about,#root .settings .release{display:flex;flex-direction:column;gap:16px}
+#root .account-page{min-width:0;width:100%;padding:0}
+#root .provider-actions{display:flex;max-width:100%;flex-wrap:wrap;gap:7px}
+#root .guide .step-actions{position:sticky;bottom:0;z-index:30;min-height:75px;background:linear-gradient(transparent,var(--bg) 30%);padding:18px 0 9px;margin:12px 0 0}
+#root .guide .wizard{max-width:520px;width:calc(100% - 40px);padding-bottom:0;margin:78px auto 0}
+#root .guide .step-body{width:100%;min-height:0;gap:18px}
+#root .guide .guide-access{width:100%;max-width:100%;margin:0}
+#root .guide .guide-fields h1{font-size:31px}
+#root .guide .guide-steps{margin-bottom:20px}
+#root .guide .welcome p{font-size:14px;line-height:1.8;margin:14px 0 28px}
+#root .guide .demo-wrap{transform:none;max-width:100%}
+#root .guide .demo{padding:17px;width:min(100%,278px)}
+#root .guide .guide-sleeve{height:140px;width:140px}
+#root .guide .release{width:100%;max-width:100%;margin:0}
+#root .guide .step-actions button{font-size:14px;min-width:0;padding:0 14px}
+#root .guide .setup-top{padding:0 17px}
+#root .guide .welcome h1{font-size:44px;line-height:1.16}
+#root .guide .welcome h1 em{display:block}
+@media(max-width:370px){#root .topbar{padding-inline:12px;gap:6px}#root .topbar .guest-login{padding:0 10px;font-size:12px}#root .viewport .page{padding-inline:14px}#root .phone-shortcuts{column-gap:11px}#root .phone-shortcuts button{gap:7px;font-size:13px}#root .phone-shortcuts small{font-size:11px}}
+@media(max-height:490px){#root .shell{--nav:50px}#root .topbar{height:47px}#root .phone-nav{padding:3px 5px}#root .phone-nav button{flex-direction:row}#root .immersive:not(.lyric-stage) .lyric-body{flex-direction:row;inset:52px 0 120px}#root .lyric-body .sleeve{width:38%}#root .shell[data-phone-playing] .playerbar{height:125px;grid-template-rows:28px 83px;padding:3px 50px 8px}#root .shell[data-phone-playing] .play{width:43px;height:43px}#root .lyric-body .sleeve>.art,#root .lyric-body .sleeve>.record-disc{width:min(34vw,45dvh);height:min(34vw,45dvh)}#root .settings-index h1{display:none}#root .settings-heading{padding-block:6px}}
+
+
+#root .playerbar .details{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px}
+#root .playerbar .details>*{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+#root .radio-header .secondary{font-size:0;gap:0;width:38px;padding:0}
+#root .lyric-stage .ast-top{position:absolute;inset:0 0 auto;width:100%;height:54px;padding:6px 7px;gap:1px;display:flex;align-items:center;flex-wrap:nowrap}
+#root .ast-top>.icon{flex:0 0 clamp(30px,8.7vw,40px);width:clamp(30px,8.7vw,40px);height:39px}
+#root .ast-top>span{flex:1;min-width:0}
+#root .ast-top .ast-selector{display:none}
+#root .mw-navigation{display:flex;flex:none;min-width:max-content;margin:0;padding:3px;gap:0}
+#root .mw-navigation button{padding:0 7px;white-space:nowrap;height:32px;font-size:12px;min-width:0;gap:0}
+#root .mw-navigation button svg{display:none}
+#root .lyric-stage .ast-panel{inset:54px 9px auto auto;width:min(420px,calc(100% - 18px));max-height:calc(100% - 64px);min-width:0}
+#root .mw .mw-spine{position:absolute;inset:57px 47px auto 8px;translate:none;transform:none;display:flex;align-items:center;justify-content:space-between;flex-direction:row;width:auto;height:43px;gap:2px;background:#15171dcf;backdrop-filter:blur(20px);border-radius:22px;padding:3px 6px;z-index:10}
+#root .mw-spine:before,#root .mw-spine .mw-brand,#root .mw-spine strong,#root .mw-sections button svg{display:none}
+#root .mw .mw-sections{display:flex;flex-direction:row;gap:0;min-width:0;overflow:auto;height:auto;width:auto;padding:0}
+#root .mw .mw-sections button{display:inline-flex;flex:none;flex-direction:row;min-width:0;min-height:0;width:auto;height:34px;padding:0 7px;letter-spacing:0;font-size:12px}
+#root .mw-sections button span{writing-mode:horizontal-tb;white-space:nowrap;letter-spacing:0}
+#root .mw .mw-tools{display:flex;flex-direction:row;gap:0;flex:none;margin:0}
+#root .mw .mw-tools .icon{width:31px;height:35px}
+#root .mw .mw-fold{inset:60px 7px auto auto;transform:none;width:36px;height:36px}
+#root .mw .mw-search{inset:60px 10px auto;width:auto;transform:none;max-width:none}
+@media(max-width:400px){
+ #root .ast-top>.icon:nth-last-of-type(2){display:none}
+ #root .lyric-top .layout-switch .icon{width:9.6vw}
+}
+@media(max-width:345px){
+ #root .mw-navigation button{padding:0 5px;font-size:11px}
+ #root .ast-top>.icon{width:28px;flex-basis:28px}
+}
+@media(orientation:landscape) and (max-height:600px){
+ #root .shell:not([data-phone-playing]){--nav:0px}
+ #root .phone-nav{inset:0 auto 0 0;width:70px;height:100%;flex-direction:column;border:0;border-right:1px solid var(--line);padding:4px}
+ #root .phone-nav button{flex-direction:column;gap:2px}
+ #root .workspace{left:70px;width:auto}
+ #root .shell:not([data-phone-playing]) .playerbar{left:80px}
+ #root .topbar{height:51px}
+ #root .viewport .page{max-width:960px;padding-top:8px}
+ #root .albums{grid-template-columns:repeat(5,minmax(0,1fr))}
+ #root .hero{height:clamp(135px,45dvh,200px)}
+ #root .phone-shortcuts{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #root .immersive:not(.lyric-stage) .lyric-body{flex-direction:row;inset:54px 0 102px;gap:20px}
+ #root .lyric-body .sleeve{width:39%}
+ #root .lyric-body .sleeve>.art,#root .lyric-body .sleeve>.record-disc{width:min(32vw,calc(100dvh - 164px));height:min(32vw,calc(100dvh - 164px))}
+ #root .shell[data-phone-playing] .playerbar{height:98px;grid-template-columns:minmax(0,1fr) 40px minmax(235px,42%);grid-template-rows:1fr;padding:0 25px 7px;column-gap:10px}
+ #root .shell[data-phone-playing] .playerbar .transport{grid-column:3;grid-row:1;gap:1px}
+ #root .shell[data-phone-playing] .play{width:43px;height:43px}
+ #root .shell[data-phone-playing] .controls{gap:0}
+ #root .shell[data-phone-playing] .playerbar .now-title{font-size:15px}
+ #root .settings-index h1{display:none}
+ #root .preferences{flex-direction:row}
+ #root .settings-index{width:158px;min-height:0;height:100%;overflow:hidden}
+ #root .settings-nav{height:100%;flex-direction:column;overflow:auto;touch-action:pan-y;padding:5px 9px 19px}
+ #root .settings-nav button{width:100%;justify-content:start}
+ #root .settings-heading{padding:10px 17px}
+ #root .mw .mw-spine{left:50%;right:auto;transform:translateX(-50%);gap:15px;width:max-content}
+ #root .drawer,#root .shell .discussion-panel,#root #song-discussion{inset:0 0 0 auto;width:min(430px,70vw);height:100%;max-height:none;border-radius:20px 0 0 20px}
+ #root .guide .wizard{margin-top:55px}
+ #root .guide .step-actions{min-height:54px;margin-top:4px;padding-block:7px}
+ #root .guide .demo-wrap{display:none}
+ #root .guide .welcome h1 em{display:inline}
+ #root .guide .welcome p{margin:10px 0 16px}
+}
+
+
+#root .preferences .settings-index,#root .preferences .settings-detail{min-height:0;gap:0;margin:0}
+#root .preferences .settings-heading{margin:0;padding-block:10px}
+#root .lyric-body .verse button{justify-content:center}
+#root .lyric-body .verse button>span{width:100%;text-align:center}
+#root .lyric-stage .ast-dock{max-width:calc(100vw - 18px)}
+@media(orientation:landscape) and (max-height:600px){
+ #root .guide .wizard{width:calc(100% - 60px);max-width:850px;margin:50px auto 0;height:calc(100dvh - 54px)}
+ #root .guide .step-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:25px;align-items:center}
+ #root .guide .step-body>*{min-width:0;max-height:100%;overflow:auto;overscroll-behavior:contain}
+ #root .guide .step-body>:only-child{grid-column:1/-1}
+ #root .guide .step-body .demo-wrap{display:flex;align-items:center;justify-content:center}
+ #root .guide .step-content h1{font-size:25px}
+ #root .guide .step-content p{font-size:14px}
+ #root .guide .guide-access .auth{padding:14px}
+ #root .guide .step-actions{background:transparent}
+ #root .guide .step-actions button{min-height:37px}
+ #root .guide .guide-access .auth>img{display:none}
+}
+@media(max-height:340px) and (orientation:landscape){
+ #root .lyric-stage .ast-top{height:45px}
+ #root .immersive:not(.lyric-stage) .lyric-top{height:46px}
+ #root .immersive:not(.lyric-stage) .lyric-body{inset:47px 0 87px}
+ #root .shell[data-phone-playing] .playerbar{height:84px}
+}
+
+
+@media(orientation:landscape) and (min-height:601px){
+ #root .immersive:not(.lyric-stage) .lyric-body{flex-direction:row;inset:65px 3% 182px;gap:5vw}
+ #root .lyric-body .sleeve{width:42%}
+ #root .lyric-body .sleeve>.art,#root .lyric-body .sleeve>.record-disc{width:min(38vw,calc(100dvh - 264px),540px);height:min(38vw,calc(100dvh - 264px),540px)}
+ #root .lyric-body .verse button{font-size:calc(24px * var(--lyric-scale))}
+ #root .mw .mw-spine{left:50%;right:auto;transform:translateX(-50%);width:max-content;gap:28px}
+ #root .mw .mw-sections button{padding-inline:14px}
+ #root .mw .mw-tools .icon{width:40px}
+ #root .drawer,#root .shell .discussion-panel,#root #song-discussion{inset:0 0 0 auto;width:415px;height:100%;max-height:none;border-radius:25px 0 0 25px}
+}
+
+
+/* 引导使用独立内容滚动区，品牌与底部按钮始终处于安全区域。 */
+#root .setup.guide{height:100%;min-height:0;min-width:0;overflow:hidden;--guide-glass:rgba(255,255,255,.88);--guide-sub:#536660;--guide-stroke:rgba(29,61,52,.12);--guide-wash:rgba(251,253,252,.86);--guide-accent:#08765f;--guide-picked:#e0f5ee}
+html[data-theme="dark"] #root .setup.guide{--guide-glass:rgba(31,40,38,.95);--guide-sub:#c0d0ca;--guide-stroke:rgba(245,255,250,.16);--guide-wash:rgba(13,21,20,.81);--guide-accent:#62e2be;--guide-picked:#143c33}
+#root .setup.guide:not(.step-0,.step-5){display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;background:var(--bg)}
+#root .guide:not(.step-0,.step-5) .guide-scene{mask-image:none;-webkit-mask-image:none;opacity:1}
+#root .guide:not(.step-0,.step-5) .guide-print{opacity:1;background:linear-gradient(160deg,var(--bg),var(--guide-wash) 62%,var(--guide-wash))}
+#root .guide:not(.step-0,.step-5) .setup-top{position:relative;inset:auto;flex:none;width:100%;height:58px;padding:0 21px}
+#root .guide .guide-skip{margin:0 0 0 auto;background:var(--guide-glass);border:1px solid var(--guide-stroke);color:var(--ink);padding:6px 15px;font-size:13px}
+#root .guide .wizard{flex:1;min-height:0;width:100%;max-width:550px;height:auto;margin:0 auto;padding:0;justify-content:flex-start}
+#root .guide .step-body{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;flex:1;min-height:0;max-height:none;overflow-x:hidden;overflow-y:auto;padding:8px 22px 20px;gap:19px;overscroll-behavior:contain;touch-action:pan-y}
+#root .guide .step-content,#root .guide .guide-access,#root .guide .demo-wrap,#root .guide .release{flex:none;width:100%;min-width:0;max-height:none;height:auto;overflow:visible;margin:0}
+#root .guide .step-content{padding:0}
+#root .guide .guide-steps{height:23px;gap:6px;margin:0}
+#root .guide .guide-steps button{width:18px;min-width:0;transition:width .35s ease}
+#root .guide .guide-steps button:after{background:var(--guide-stroke);height:4px}
+#root .guide .guide-steps button.done:after{background:var(--guide-accent)}
+#root .guide .guide-steps button[aria-current="step"]{width:41px}
+#root .guide .guide-fields h1{font-size:clamp(25px,7.8vw,34px);font-weight:720;line-height:1.24;margin:14px 0 21px;letter-spacing:-.035em}
+#root .guide .choices{gap:10px}
+#root .guide .choices button{min-height:56px;border-radius:16px;background:var(--guide-glass);color:var(--ink);border:1px solid var(--guide-stroke);padding:13px 17px;font-size:16px}
+#root .guide .choices button[aria-pressed="true"]{background:var(--guide-picked);border-color:var(--guide-accent);color:var(--guide-accent);font-weight:650}
+#root .guide .demo-wrap{padding:0;display:block}
+#root .guide .demo{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto;justify-items:start;align-content:center;align-items:center;column-gap:18px;row-gap:3px;text-align:left;padding:16px;border-radius:21px;background:var(--guide-glass);border:1px solid var(--guide-stroke);box-shadow:0 8px 20px #0b40330b;backdrop-filter:none;min-width:0}
+#root .guide .guide-sleeve{grid-area:1/1/4/2;width:clamp(74px,14dvh,108px);height:auto;aspect-ratio:1;margin:0}
+#root .guide .guide-sleeve>.art{border-radius:13px;box-shadow:0 5px 12px #0002}
+#root .guide .demo-title{display:flex;align-items:center;gap:5px;color:var(--guide-sub);font-size:12px;font-weight:520}
+#root .guide .demo-title svg{width:15px;height:15px}
+#root .guide .demo strong{font-size:18px;color:var(--ink);line-height:1.3;overflow-wrap:anywhere}
+#root .guide .demo small{color:var(--guide-sub);font-size:13px;opacity:1}
+#root .guide .guide-stage{font-size:17px}
+#root .guide .step-actions{position:relative;inset:auto;flex:none;margin:0;padding:10px 21px 14px;min-height:68px;gap:6px;width:100%;background:transparent}
+#root .guide .step-actions button{height:44px;gap:6px;white-space:nowrap;padding:0 13px}
+#root .guide .step-actions button.primary{padding:0 23px}
+#root .guide .step-actions .plain{color:var(--guide-sub);padding:0 4px}
+#root .guide .step-actions .skip-linking{margin:0 0 0 auto}
+#root .guide .guide-account-copy{font-size:14px;opacity:1;color:var(--guide-sub)}
+#root .guide .guide-access{padding:14px 17px;border-radius:22px;background:var(--guide-glass);border:1px solid var(--guide-stroke);box-shadow:0 7px 22px #112a250c;backdrop-filter:none}
+#root .guide .guide-access .auth{gap:10px;padding:0}
+#root .guide .guide-access .auth-mark{display:none}
+#root .guide .setting-line,#root .guide .color-line,#root .guide .toggle-line{min-height:48px;font-size:14px;gap:7px}
+#root .guide .color-line{flex-wrap:wrap}
+#root .guide .step-content .segments{font-size:14px}
+@media(orientation:portrait) and (max-height:680px){
+ #root .guide:not(.step-0,.step-5) .setup-top{height:54px}
+ #root .guide .step-body{padding-top:2px;gap:15px}
+ #root .guide .guide-fields h1{margin:8px 0 16px}
+ #root .guide .guide-sleeve{width:76px}
+ #root .guide .demo{padding:13px 15px}
+ #root .guide .step-actions{padding-block:6px 10px;min-height:60px}
+}
+@media(orientation:landscape){
+ #root .guide:not(.step-0,.step-5) .setup-top{height:46px}
+ #root .guide .wizard{max-width:990px}
+ #root .guide .step-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);padding:0 24px;gap:22px;overflow:hidden;align-items:center}
+ #root .guide .step-body>*{overflow:auto;max-height:100%;padding-block:6px}
+ #root .guide .guide-fields h1{font-size:24px;margin:5px 0 12px}
+ #root .guide .guide-steps{height:18px}
+ #root .guide .choices button{min-height:46px;padding-block:8px}
+ #root .guide .step-actions{min-height:50px;padding:5px 24px 7px}
+ #root .guide .step-actions button{height:39px}
+ #root .guide .guide-access .auth{padding:5px 0}
+}
+@supports not (color:color-mix(in srgb,white,black)){
+ html[data-android]{--tint:#e0f4ec;--brand:var(--base)}
+ html[data-android][data-theme="dark"]{--tint:#1f3a34;--brand:#5ae4bd}
+ #root .phone-nav{background:var(--bg)}
+ #root .shell:not([data-phone-playing]) .playerbar{background:var(--surface)}
+ #root .guide .segments{background:var(--soft)}
+ #root .guide .picker,#root .guide .source-select{background:var(--guide-glass)}
+ #root .guide .toggle-line .switch{background:#a5aeab}
+ #root .guide .toggle-line[aria-checked=true] .switch{background:var(--button)}
+}
+
+
+/* 移动端标题栏由同一行布局图标、标题与关闭按钮，不使用桌面表单的绝对定位。 */
+html[data-android] dialog.auth-sheet[open]{width:min(408px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;border:1px solid var(--line);border-radius:24px;box-shadow:0 20px 70px #0003;overscroll-behavior:contain}
+html[data-android] dialog.auth-sheet::backdrop{background:#07140f59;backdrop-filter:blur(5px)}
+html[data-android] dialog.auth-sheet .dialog-content{padding:0 19px 19px}
+html[data-android] dialog.auth-sheet .auth-mark{display:none}
+html[data-android] dialog.auth-sheet:not(.reading) .dialog-content>header{display:flex;align-items:center;justify-content:flex-start;gap:11px;margin:0 -4px 0 0;padding:16px 0;min-height:68px;background:var(--surface)}
+html[data-android] dialog.auth-sheet:not(.reading) .dialog-content>header:before{content:"";display:block;background:url("/mint.png") center/cover no-repeat;flex:0 0 32px;height:32px;border-radius:9px}
+html[data-android] dialog.auth-sheet:not(.reading) .dialog-content>header h2{flex:1;min-width:0;margin:0;font-size:clamp(16px,5.1vw,20px);font-weight:700;line-height:1.25;letter-spacing:-.02em;overflow-wrap:anywhere}
+html[data-android] dialog.auth-sheet header .icon{flex:0 0 36px;height:36px;width:36px;margin:0;color:var(--muted);background:var(--soft);border-radius:50%}
+html[data-android] dialog.auth-sheet header .icon svg{width:18px;height:18px}
+html[data-android] .auth-sheet .auth{grid-template-columns:minmax(0,1fr);gap:12px}
+html[data-android] .auth-sheet .auth .inline{min-width:0;gap:8px}
+html[data-android] .auth-sheet .auth .inline button{flex:none;font-size:13px}
+html[data-android] .auth-sheet .auth input:not([type="checkbox"]){font-size:15px;outline:none;border:1px solid var(--line);height:46px;border-radius:14px;scroll-margin-block:15px}
+html[data-android] .auth-sheet .auth input:not([type="checkbox"]):focus{border-color:#0cb08b;box-shadow:0 0 0 3px #13b89520}
+html[data-android] .auth-sheet .auth .primary{height:46px;margin-top:4px}
+html[data-android] .auth-sheet .auth button.link{min-height:36px}
+html[data-android] .auth-sheet .auth .error{overflow-wrap:anywhere}
+html[data-android] .auth-sheet .inline-policy{max-height:none;overflow:visible}
+@media(max-height:440px){
+ html[data-android] dialog.auth-sheet[open]{max-height:calc(100dvh - 14px);border-radius:19px}
+ html[data-android] dialog.auth-sheet:not(.reading) .dialog-content>header{min-height:50px;padding:9px 0}
+ html[data-android] dialog.auth-sheet .dialog-content{padding-bottom:12px}
+ html[data-android] .auth-sheet .auth{gap:9px}
+}
+
+
+/* 低版本 WebView 没有 color-mix，控件仍需要完整的背景、边线与圆角。 */
+html[data-android] #root :is(.guide,.preferences,.ast-panel) .setting-line>.picker:not(.source-select){
+ min-height:38px;max-width:65%;padding:0 12px;gap:8px;border:1px solid var(--line);border-radius:13px;background:var(--surface);color:var(--ink);font-size:14px;font-weight:550;justify-content:space-between
+}
+html[data-android] #root .guide .setting-line>.picker:not(.source-select){background:var(--guide-glass);border-color:var(--guide-stroke)}
+html[data-android] #root .picker[aria-expanded=true]{box-shadow:0 0 0 2px #00bd9138}
+html[data-android] #root .picker>span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+html[data-android] .picker-menu{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:17px;padding:6px;box-shadow:0 12px 36px #0002;touch-action:pan-y;overscroll-behavior:contain}
+html[data-android] .picker-menu button{min-height:42px;font-size:14px;border-radius:12px}
+html[data-android] .picker-menu button[aria-selected=true]{background:var(--soft)}
+html[data-android] #root .guide .choices button[aria-pressed=true]{background:var(--guide-picked)!important;border-color:var(--guide-accent)!important}
+html[data-android] #root .guide .toggle-line .switch{border-radius:22px;overflow:hidden}
+#root .lyric-stage :is(.ast-dock,.mw-navigation,.mw-spine,.mw-to-pv,.mw-fold){backdrop-filter:none;-webkit-backdrop-filter:none}
+#root .lyric-stage .ast-dock{background:rgba(17,22,32,.93);box-shadow:0 4px 16px #0002}
+#root .lyric-stage .mw-navigation,#root .mw .mw-spine{background:rgba(23,27,34,.9)}
+#root .mw-mosaic .mw-poster>.art{transition:none;filter:none}
+#root .mw-mosaic .mw-poster{box-shadow:none}
+#root .mw-mosaic .mw-poster:hover>.art{transform:none}
+#root .mw-mosaic .mw-world{contain:layout style;backface-visibility:hidden}
+#root .mw-halo>.art,#root .mw-beams>.art{inset:25%;width:50%;height:50%;transform:scale(2.45);filter:blur(17px) saturate(1.12)}
+#root .mw-photo{box-shadow:0 9px 32px #0005,0 0 0 1px #fff4}
+#root .mw-copy .mw-to-pv{background:#121522c4}
+#root .shell[data-phone-playing] .workspace{pointer-events:none}
+#root .shell[data-phone-playing] .workspace *{animation-play-state:paused!important}
+@media(orientation:landscape) and (max-height:540px){
+ #root .lyric-stage .ast-controls{bottom:6px}
+ #root .lyric-stage .ast-dock{padding:5px 11px 5px 6px;height:54px;gap:2px}
+ #root .lyric-stage .ast-dock .ast-info{margin:0 7px;min-width:0}
+ #root .lyric-stage .ast-dock .icon{width:31px;height:36px}
+ #root .lyric-stage .ast-dock .ast-play{width:38px;height:38px}
+ #root .lyric-stage .ast-top{height:44px;padding:3px 9px}
+ #root .lyric-stage .mw-portrait{--square:min(57vw,calc(100dvh - 114px));padding-bottom:17px}
+ #root .mw-copy .mw-to-pv{padding:5px 9px;font-size:12px;gap:5px}
+ #root .mw-copy .mw-to-pv svg{width:15px;height:15px}
+ #root .mw-copy .mw-track-mark{gap:6px;font-size:11px}
+ #root .mw-copy .mw-track-mark i{width:19px}
+ #root .mw-copy .mw-track-mark span{font-size:15px}
+ #root .mw-copy .record-credit h1{font-size:clamp(15px,9.5cqw,33px);margin:0 0 4px}
+ #root .mw-copy .record-credit :is(button,p){font-size:12px}
+ #root .mw-copy .record-credit p{margin-left:7px;padding-left:7px}
+ #root .mw .mw-spine{top:46px}
+ #root .mw .mw-fold{top:49px}
+}
+
+
+/* WebView 110 只实现带前缀的文字裁切。缺少裁切能力时直接显示正文。 */
+html[data-android] .verse [data-syllable],
+html[data-android] .caption-clip b,
+html[data-android] .caption-demo strong{
+ -webkit-background-clip:text;
+ background-clip:text;
+ -webkit-text-fill-color:transparent;
+}
+@supports not ((-webkit-background-clip:text) or (background-clip:text)){
+ html[data-android] .verse [data-syllable],
+ html[data-android] .caption-clip b,
+ html[data-android] .caption-demo strong{
+   background:none;color:inherit;-webkit-text-fill-color:currentColor;
+ }
+}
+html[data-android] #root .shell[data-phone-playing] .playerbar .timeline input[type="range"]{
+ --rail:5px;--knob:15px;--brand:var(--ink);--track:rgba(135,135,135,.52);height:32px;touch-action:pan-y
+}
+html[data-android] #root .shell[data-player-ink="light"][data-phone-playing] .playerbar .timeline input[type="range"]{--track:rgba(255,255,255,.3);--brand:#fff}
+html[data-android] #root .shell[data-player-ink="dark"][data-phone-playing] .playerbar .timeline input[type="range"]{--track:rgba(0,0,0,.22);--brand:#191c20}
+@supports not (color:color-mix(in srgb,white,black)){
+ html[data-android] body input[type="range"]{--track:rgba(110,118,125,.3);--range-fill:var(--brand)}
+ html[data-android][data-theme="dark"] body input[type="range"]{--track:rgba(255,255,255,.24)}
+ html[data-android] #root .preferences .setting-page input[type="range"]{--track:rgba(128,133,140,.34);--range-fill:var(--brand)}
+ html[data-android] #root .preferences{--pref-rule:var(--line)}
+ html[data-android] #root .shell[data-material="acrylic"] .preferences{--muted:var(--ink);--pref-fill:var(--bg);--pref-control:var(--bg);--pref-rule:rgba(130,136,142,.25)}
+ html[data-android] #root .lyric-stage input[type="range"]{--track:rgba(255,255,255,.28);--brand:white}
+}

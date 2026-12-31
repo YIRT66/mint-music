@@ -1,3 +1,4 @@
+import { timeoutSignal } from "./abortSignals.mjs";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -34,7 +35,7 @@ async function latest() {
     {
       credentials: "omit",
       cache: "no-store",
-      signal: AbortSignal.timeout(12000),
+      signal: timeoutSignal(12000),
     },
   );
   if (!response.ok) throw Error();

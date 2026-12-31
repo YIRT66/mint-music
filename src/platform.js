@@ -1,3 +1,5 @@
+import { anySignal, timeoutSignal } from "./abortSignals.mjs";
+import { isNativeAndroid, phone } from "./androidBridge.mjs";
 import { invoke, isTauri, convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
@@ -17,7 +19,7 @@ import {
 
 export const desktop = isTauri();
 export const win = desktop ? getCurrentWindow() : null;
-export const author = () =>
+export const author = () => isNativeAndroid ? phone("external", {url:"https://space.bilibili.com/1247730173"}) :
   desktop
     ? invoke("open_author")
     : window.open(
@@ -25,7 +27,7 @@ export const author = () =>
         "_blank",
         "noopener",
       );
-export const hasSession = () =>
+export const hasSession = () => isNativeAndroid ? phone("session") :
   desktop
     ? invoke("has_session")
     : Promise.resolve(!!sessionStorage.getItem("mint.session"));
@@ -33,12 +35,22 @@ let sessionVersion = 0;
 export async function clearSession() {
   sessionVersion++;
   setLocalNetease(false);
-  if (desktop) await invoke("forget_session");
+  if(isNativeAndroid) await phone("clear");
+  else if (desktop) await invoke("forget_session");
   else sessionStorage.removeItem("mint.session");
 }
 
 async function send(path, method, body, timeoutMs, signal, fallback = false) {
   signal?.throwIfAborted();
+  if(isNativeAndroid) {
+    try {
+      const data=await phone("api",{path,method,body,timeoutMs},signal);
+      return {status:200,data};
+    } catch(error) {
+      signal?.throwIfAborted();
+      return {status:error.status||0,data:{error:error.message},failure:error.status?undefined:"network"};
+    }
+  }
   if (desktop) {
     const requestId = signal ? crypto.randomUUID() : null;
     const cancel = () =>
@@ -63,7 +75,7 @@ async function send(path, method, body, timeoutMs, signal, fallback = false) {
     path === "/v1/mobile/stage/direct"
       ? null
       : sessionStorage.getItem("mint.session");
-  const deadline = AbortSignal.timeout(timeoutMs);
+  const deadline = timeoutSignal(timeoutMs);
   let status = 0;
   try {
     const response = await fetch(path, {
@@ -74,7 +86,7 @@ async function send(path, method, body, timeoutMs, signal, fallback = false) {
         ...(token ? { Authorization: "Bearer " + token } : {}),
       },
       body: JSON.stringify(body),
-      signal: signal ? AbortSignal.any([deadline, signal]) : deadline,
+      signal: signal ? anySignal([deadline, signal]) : deadline,
     });
     status = response.status;
     const data = await response.json();
@@ -150,11 +162,11 @@ export async function api(
     }
     if (recovery) record("net_recovered");
     if (auth) {
-      if (!reply.data.user?.id || (!desktop && !reply.data.token))
+      if (!reply.data.user?.id || (!desktop && !isNativeAndroid && !reply.data.token))
         throw Error("服务器返回的登录信息不完整，请重新登录");
       sessionVersion++;
       setLocalNetease(false);
-      if (!desktop && reply.data.token) {
+      if (!desktop && !isNativeAndroid && reply.data.token) {
         sessionStorage.setItem("mint.session", reply.data.token);
         delete reply.data.token;
       }
@@ -163,24 +175,29 @@ export async function api(
   }
 }
 let connection;
-function store(action) {
+function store(action, mode = 'readwrite') {
   connection ??= new Promise((resolve, reject) => {
     const open = indexedDB.open("mint2", 1);
     open.onupgradeneeded = () => open.result.createObjectStore("media");
-    open.onsuccess = () => resolve(open.result);
-    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      db.onversionchange = () => { db.close(); connection = undefined; };
+      db.onclose = () => { connection = undefined; };
+      resolve(db);
+    };
+    open.onerror = () => { connection = undefined; reject(open.error); };
   });
   return connection.then(
     (db) =>
       new Promise((resolve, reject) => {
-        const tx = db.transaction("media", "readwrite");
+        const tx = db.transaction("media", mode);
         const req = action(tx.objectStore("media"));
         tx.oncomplete = () => resolve(req.result);
         tx.onabort = () => reject(tx.error);
       }),
   );
 }
-export const readData = (key) => store((s) => s.get(key));
+export const readData = (key) => store((s) => s.get(key), "readonly");
 export const writeData = (key, data) => store((s) => s.put(data, key));
 export const deleteData = (key) => store((s) => s.delete(key));
 export async function cacheKeys(prefix, clear = false, limit = 0) {
@@ -189,18 +206,45 @@ export async function cacheKeys(prefix, clear = false, limit = 0) {
     await store((s) => s.delete(range));
     return [];
   }
-  const keys = await store((s) => s.getAllKeys(range));
-  if (limit && keys.length > limit) {
-    const old = [];
-    for (const k of keys) {
-      if (k.endsWith(":profile") || k.endsWith(":cloud")) continue;
-      const record = await readData(k);
-      if (record) old.push([record.at || 0, k]);
-    }
-    old.sort((a, b) => a[0] - b[0]);
-    for (const [, k] of old.slice(0, keys.length - limit)) await deleteData(k);
+  const keys = await store((s) => s.getAllKeys(range), "readonly");
+  if (!limit || keys.length <= limit) return keys;
+  // 每批在同一个只读事务里只取一次元数据，避免逐条开启数百个事务。
+  const candidates = keys.filter(k => !k.endsWith(":profile") && !k.endsWith(":cloud"));
+  const old = [];
+  for (let i = 0; i < candidates.length; i += 40) {
+    const batch = candidates.slice(i, i + 40);
+    await store(s => {
+      let req;
+      for (const k of batch) {
+        const read = s.get(k);
+        read.onsuccess = () => {
+          const value = read.result;
+          if (value) old.push([value.at || 0, k]);
+        };
+        req = read;
+      }
+      return req;
+    }, "readonly");
   }
-  return keys;
+  old.sort((a, b) => a[0] - b[0]);
+  const stale = old.slice(0, keys.length - limit);
+  const removed = new Set();
+  if (stale.length) await store(s => {
+    let last;
+    for (const [at,key] of stale) {
+      const read = s.get(key);
+      read.onsuccess = () => {
+        // 清理过程中可能有歌曲刚被刷新，保留新记录。
+        if (read.result && (read.result.at || 0) === at) {
+          s.delete(key);
+          removed.add(key);
+        }
+      };
+      last = read;
+    }
+    return last;
+  });
+  return keys.filter(k => !removed.has(k));
 }
 const urls = new Map();
 function blobUrl(key, blob) {
@@ -212,10 +256,12 @@ export async function localFiles({
   folder = false,
   remove = null,
   files = [],
+  dropped = false,
+  onProgress,
 } = {}) {
   let entries;
   if (desktop) {
-    entries = await invoke("local_files", { pick, folder, remove });
+    entries = await invoke("local_files", { pick, folder, remove, dropped });
     entries.forEach((t) => {
       t.url = convertFileSrc(t.path);
     });
@@ -244,6 +290,7 @@ export async function localFiles({
     if (remove || files.length) await writeData("browser-files", rows);
     entries = rows.map((t) => ({ ...t, url: blobUrl(t.id, t.file) }));
   }
+  onProgress?.(0, entries.length);
   const cache = (await readData("metadata")) || {};
   if (remove) {
     delete cache[remove];
@@ -256,6 +303,8 @@ export async function localFiles({
   }
   const songs = new Array(entries.length);
   let cursor = 0,
+    completed = 0,
+    lastReport = performance.now(),
     changed = !!remove;
   // 限制并发，避免整张专辑同时解码封面；按原目录顺序返回。
   async function readNext() {
@@ -288,7 +337,7 @@ export async function localFiles({
       }
       const { art, ...info } = cache[id];
       songs[i] = {
-        filename: file?.name,
+        filename: file?.name || entries[i].path?.split(/[\\/]/).pop(),
         ...info,
         id,
         url,
@@ -298,6 +347,11 @@ export async function localFiles({
           ? blobUrl(id + "-art", art)
           : "/art/album-" + (i % 6) + ".webp",
       };
+      completed++;
+      if (onProgress && (completed === entries.length || performance.now() - lastReport >= 160)) {
+        lastReport = performance.now();
+        onProgress(completed, entries.length);
+      }
     }
   }
   await Promise.all(

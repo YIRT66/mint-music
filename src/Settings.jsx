@@ -6,12 +6,16 @@ import { Puzzle } from "lucide-react";
 import { SidebarEditor } from "./SidebarEditor";
 import { Diagnostics } from "./Diagnostics.jsx";
 import { PanelLeftDashed, Activity } from "lucide-react";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect, useLayoutEffect } from "react";
+import { locateSetting, searchSettings } from "./settingsIndex.mjs";
 import { HomeDesign } from "./RadioBackdrop";
 import { UpdatesPanel } from "./Updates";
 import { defaults } from "./core.mjs";
 import {
   AudioLines,
+  Search,
+  X,
+  Play,
   Monitor,
   Palette,
   Captions,
@@ -40,6 +44,8 @@ import { LyricsSettings } from "./DesktopLyrics";
 import { About } from "./About";
 import { Release } from "./Onboarding";
 import { desktop } from "./platform";
+import { android } from "./androidBridge.mjs";
+import { MobileSystem } from "./AndroidUI";
 import { webPlayer } from "./webMode.mjs";
 import { AudioOptions } from "./Features";
 import { Tools, CacheSettings } from "./Tools";
@@ -79,8 +85,8 @@ export function Settings({
     ["background", ImageIcon, "播放背景", "Background"],
     ["appearance", Palette, "外观与动效", "Appearance"],
     ["sidebar", PanelLeftDashed, "侧栏管理", "Sidebar"],
-    ["desktop", Monitor, "托盘与小窗", "Tray and mini player"],
-    ["lyrics", Captions, "桌面歌词", "Desktop lyrics"],
+    ["desktop", Monitor, android?"后台与手势":"托盘与小窗", android?"Background & gestures":"Tray and mini player"],
+    ["lyrics", Captions, android?"悬浮歌词":"桌面歌词", android?"Floating lyrics":"Desktop lyrics"],
     ["account", UserRound, "账号与音源", "Accounts"],
     ["cache", HardDrive, "缓存管理", "Cache"],
     ["keys", Keyboard, "快捷键", "Shortcuts"],
@@ -91,6 +97,32 @@ export function Settings({
   ].filter(
     ([key]) => !webPlayer || !["desktop", "lyrics", "plugins"].includes(key),
   );
+  const find = useRef(null);
+  const [filter,setFilter] = useState("");
+  const [target,setTarget] = useState(null);
+  const matches = searchSettings(groups,filter);
+  function selectGroup(key) {
+    setTab(key);
+    setTarget({key,query:filter.trim()});
+    setFilter("");
+  }
+  useLayoutEffect(()=>{
+    if (!target) return;
+    const button = find.current?.closest(".settings-index")?.querySelector('button[aria-pressed="true"]');
+    button?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+    locateSetting(pane.current,target.query);
+  },[target]);
+  useEffect(()=>{
+    if (android) return;
+    const shortcut = e=>{
+      if(e.defaultPrevented || e.isComposing || !e.ctrlKey || e.altKey || e.shiftKey || e.code!=="KeyF" ||
+          document.querySelector("dialog[open],.immersive,.drawer,.picker-menu") || document.documentElement.hasAttribute("data-binding"))return;
+      e.preventDefault();
+      find.current?.select();
+    };
+    window.addEventListener("keydown",shortcut);
+    return ()=>window.removeEventListener("keydown",shortcut);
+  },[]);
   const title = groups.find((g) => g[0] === tab) || groups[0];
   const line = (label, value, onChange, options) => (
     <div className="setting-line">
@@ -107,25 +139,30 @@ export function Settings({
   );
   return (
     <div className="preferences">
-      <div className="settings-index">
+      <div className={"settings-index" + (android ? "" : " findable")}>
         <h1>{t("设置", "Settings")}</h1>
+        {!android && <label className="settings-find">
+          <Search size={15}/>
+          <input ref={find} aria-label={t("查找设置","Find settings")} placeholder={t("查找设置","Find settings")}
+            maxLength={72} value={filter} onChange={e=>setFilter(e.target.value)}
+            onKeyDown={e=>{
+              if(e.nativeEvent.isComposing)return;
+              if(e.key==="Escape"){e.stopPropagation();e.preventDefault();if(filter)setFilter("");else find.current?.blur();}
+              if(e.key==="Enter" && matches.length){e.preventDefault();selectGroup(matches[0][0]);find.current?.blur();}
+              if(e.key==="ArrowDown"){e.preventDefault();e.currentTarget.closest(".settings-index")?.querySelector(".settings-nav button")?.focus();}
+            }}/>
+          {filter && <button type="button" aria-label={t("清除设置搜索","Clear settings search")} onClick={()=>{setFilter("");find.current?.focus()}}><X size={14}/></button>}
+        </label>}
         <SlidingGroup
           className="settings-nav"
           aria-label={t("设置分类", "Settings categories")}
         >
-          {groups.map(([key, I, zh, en]) => (
+          {!matches.length && <div className="settings-miss" role="status">{t("没有找到相关设置","No matching settings")}</div>}
+          {matches.map(([key, I, zh, en]) => (
             <button
               key={key}
               aria-pressed={tab === key}
-              onClick={(e) => {
-                setTab(key);
-                e.currentTarget.scrollIntoView({
-                  block: "nearest",
-                  inline: "nearest",
-                  behavior: "instant",
-                });
-                pane.current?.scrollTo({ top: 0, behavior: "instant" });
-              }}
+              onClick={() => selectGroup(key)}
             >
               <I size={18} />
               {t(zh, en)}
@@ -239,6 +276,7 @@ export function Settings({
                   ))}
                 </div>
                 <EngineSetting />
+                {!android && prefs.playerStyle !== "stage" && <Toggle field="autoHidePlayer" label={t("全屏播放时自动隐藏控件","Auto-hide controls in full screen")} />}
                 <label className="setting-line volume-line">
                   {t("歌词字号", "Lyric size")}
                   <input
@@ -340,6 +378,17 @@ export function Settings({
             ) : tab === "appearance" ? (
               <>
                 <Appearance settings />
+                <div className="setting-line type-choice">
+                  <span className="type-sample">
+                    {t("界面字体", "Interface font")}
+                    <small>{prefs.uiFont === "system" ? t("跟随设备", "Device default") : "Inter · Noto Sans SC"}</small>
+                  </span>
+                  <SlidingGroup className="segments push" aria-label={t("界面字体", "Interface font")}>
+                    {[["mint",t("薄荷","Mint")],["system",t("系统默认","System")]].map(([id,label]) => (
+                      <button key={id} data-choice={id} aria-pressed={id === (prefs.uiFont === "system" ? "system" : "mint")} onClick={()=>update({uiFont:id})}>{label}</button>
+                    ))}
+                  </SlidingGroup>
+                </div>
                 <HomeDesign />
                 {line(
                   t("动效模式", "Motion"),
@@ -356,12 +405,20 @@ export function Settings({
                     ["reduced", "关闭动效", "Off"],
                   ],
                 )}
+                {!android && !webPlayer && (
+                  <section className="intro-preference">
+                    <Toggle field="startupMotion" label={t("启动动画", "Startup animation")} />
+                    <button className="intro-preview" onClick={() => window.dispatchEvent(new Event("mint:preview-startup"))}>
+                      <Play size={14} />{t("预览", "Preview")}
+                    </button>
+                  </section>
+                )}
                 <Toggle
                   field="smoothScroll"
                   label={t("平滑滚动", "Smooth scrolling")}
                 />
               </>
-            ) : tab === "desktop" ? (
+            ) : tab === "desktop" && android ? <MobileSystem/> : tab === "desktop" ? (
               <>
                 <SingleInstance notify={notify} />
                 <div className="mini-example">
@@ -431,7 +488,7 @@ export function Settings({
             ) : tab === "keys" ? (
               <Tools tool="hotkeys" />
             ) : tab === "language" ? (
-              <Language />
+              <div className="language-preference"><Language /></div>
             ) : (
               <>
                 <UpdatesPanel state={updates} />

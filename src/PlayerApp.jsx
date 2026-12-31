@@ -1,5 +1,9 @@
+import { android, isNativeAndroid, phone, androidBrowser } from "./androidBridge.mjs";
+import { AndroidNav, PhoneLibrary, usePhoneRuntime } from "./AndroidUI";
 import { webPlayer } from "./webMode.mjs";
+import { LibraryView } from "./LibraryView.jsx";
 import { useSmoothWheel } from "./useSmoothWheel";
+import { usePlayerChrome } from "./usePlayerChrome";
 import { preferred } from "./entitlements.mjs";
 import { artworkTile } from "./ui";
 import { getWallCache, resetWallCache } from "./wallCache.mjs";
@@ -145,16 +149,18 @@ export function PlayerApp({ replay }) {
   );
   const netease = desktop && source === "netease";
   const checking = netease && siteState === "checking";
-  const [nav, setNav] = useState([{ page: guest ? "local" : "home" }]),
+  const [nav, setNav] = useState([{ page: guest && !android ? "local" : "home" }]),
     [forward, setForward] = useState([]),
     [query, setQuery] = useState(""),
-    [collapsed, collapse] = useState(!!prefs.sidebarCollapsed);
+    [collapsed, collapse] = useState(!android && !!prefs.sidebarCollapsed),
+    [phoneMenu, setPhoneMenu] = useState(false);
   const entry = nav.at(-1);
   const { page, data } = entry;
   const positions = useRef(new WeakMap());
   const [scanned, setScanned] = useState(false),
     [files, setFiles] = useState([]),
     [importing, setImporting] = useState(false),
+    [importProgress, setImportProgress] = useState(null),
     [drawer, showQueue] = useState(false),
     [lyrics, setLyrics] = useState(false),
     [stageLanding, setStageLanding] = useState(null),
@@ -266,8 +272,8 @@ export function PlayerApp({ replay }) {
     [tracks, db.tracks],
   );
   const fromIds = (ids) => ids.map((id) => index.get(id)).filter(Boolean);
-  const currentRows = fromIds(db.history).filter((x) => sourceOf(x) === source);
-  const likes = fromIds(db.liked).filter((x) => sourceOf(x) === source);
+  const currentRows = useMemo(() => fromIds(db.history).filter(x => sourceOf(x) === source),[db.history,index,source]);
+  const likes = useMemo(() => fromIds(db.liked).filter(x => sourceOf(x) === source),[db.liked,index,source]);
   useEffect(() => {
     resetWallCache();
     return resetWallCache;
@@ -345,7 +351,8 @@ export function PlayerApp({ replay }) {
     animateLayout();
     try {
       if (active && !lyrics) showLyrics(true);
-      if (win) await win.setFullscreen(active);
+      if (isNativeAndroid) await phone("fullscreen",{active});
+      else if (win) await win.setFullscreen(active);
       else if (active) await document.documentElement.requestFullscreen();
       else if (document.fullscreenElement) await document.exitFullscreen();
       setFullscreen(active);
@@ -370,7 +377,7 @@ export function PlayerApp({ replay }) {
   );
 
   function showLyrics(open) {
-    if (!open) discuss(null);
+    if (!open) {discuss(null);if(isNativeAndroid)phone("rotate",{auto:true}).catch(()=>{});}
     if (!open && fullscreen) toggleFullscreen(false);
     clearTimeout(transition.current);
     if (!open && lyrics && !reduced) {
@@ -438,8 +445,13 @@ export function PlayerApp({ replay }) {
     sourceOf(player.current) === "local" &&
     !player.queue.some(isBili);
   const localIdle = !online && !player.current.id;
+  const [idleQueue,setIdleQueue] = useState(null);
+  const localQueue = idleQueue?.library === localTracks ? idleQueue.rows : localTracks;
+  useEffect(() => {
+    setIdleQueue(null);
+  }, [localTracks, localIdle]);
   const barTrack = localIdle
-    ? localTracks[0] || {
+    ? localQueue[0] || {
         ...player.current,
         title: t("未在播放", "Nothing playing"),
         artist: t("导入本地音乐", "Import local music"),
@@ -456,16 +468,17 @@ export function PlayerApp({ replay }) {
     ? {
         ...player,
         current: barTrack,
-        queue: localTracks,
+        queue: localQueue,
+        changeQueue: rows => setIdleQueue({library:localTracks,rows}),
         toggle: () =>
-          localTracks.length
-            ? player.play(localTracks[0], localTracks)
+          localQueue.length
+            ? player.play(localQueue[0], localQueue)
             : pick(),
         skip: (delta) =>
-          localTracks.length
+          localQueue.length
             ? player.play(
-                localTracks[delta < 0 ? localTracks.length - 1 : 0],
-                localTracks,
+                localQueue[delta < 0 ? localQueue.length - 1 : 0],
+                localQueue,
               )
             : pick(),
       }
@@ -536,6 +549,8 @@ export function PlayerApp({ replay }) {
     return () => clearTimeout(timer);
   }, [tracks, prefs.preloadCount, prefs.preload, prefs.wallMemory, onStage]);
   const listening = lyrics && !onStage && isBili(barTrack);
+  const cinema = !android && lyrics && fullscreen && !onStage && !listening;
+  usePlayerChrome(cinema && prefs.autoHidePlayer && barPlayer.playing && !drawer && !discussion && !exiting);
   function enterLyricStage(landing = "pv") {
     if (!online && !barTrack.id) {
       go("local");
@@ -575,8 +590,7 @@ export function PlayerApp({ replay }) {
     } else go("bili", "", true);
   }
   function rememberScroll() {
-    if (page === "bili")
-      positions.current.set(entry, main.current?.scrollTop || 0);
+    positions.current.set(entry, main.current?.scrollTop || 0);
   }
   function openStage() {
     if (entry.stage) {
@@ -611,6 +625,7 @@ export function PlayerApp({ replay }) {
   const currentList =
     page === "playlist" ? db.playlists.find((l) => l.id === data) : null;
   function go(page, data, stage = false) {
+    if(android) setPhoneMenu(false);
     if (
       (!verified || guest) &&
       [
@@ -625,6 +640,11 @@ export function PlayerApp({ replay }) {
       ].includes(page)
     )
       return connect();
+    if(android && (page==="bili"||page==="browser")){
+      if(page==="bili")player.audio.pause();
+      androidBrowser(page==="bili"? (data? "https://m.bilibili.com/search?keyword="+encodeURIComponent(data) : "https://m.bilibili.com/") : "https://www.bing.com/");
+      return;
+    }
     rememberScroll();
     loadId.current++;
     setOpening(false);
@@ -729,17 +749,23 @@ export function PlayerApp({ replay }) {
     setMenu(null);
     notify(t("已添加到歌单", "Added to playlist"));
   }
+  const importLock = useRef(false);
   async function importMusic(
     files = [],
     remove = null,
     first = false,
     folder = false,
+    dropped = false,
   ) {
-    if (importing) return;
+    if (importLock.current) return;
+    importLock.current = true;
     setImporting(true);
+    setImportProgress(null);
     try {
       const items = await localFiles({
-        pick: desktop && !first && !remove && !folder,
+        pick: desktop && !first && !remove && !folder && !dropped,
+        dropped,
+        onProgress: (done,total) => { if (total >= 16) setImportProgress({done,total}); },
         folder,
         files,
         remove,
@@ -772,10 +798,13 @@ export function PlayerApp({ replay }) {
           ),
         );
       }
+      if (dropped && items.length === localTracks.length) notify(t("这些歌曲已经在曲库中", "These tracks are already in your library"));
       setFiles(items);
     } catch (e) {
       notify(e.message || e);
     } finally {
+      importLock.current = false;
+      setImportProgress(null);
       setImporting(false);
       setScanned(true);
     }
@@ -986,6 +1015,17 @@ export function PlayerApp({ replay }) {
       clearTimeout(homeRetry.current);
     };
   }, []);
+  useEffect(() => {
+    if (!webPlayer || connecting) return;
+    const openRecovery = () => {
+      if (location.hash !== "#reset-password") return;
+      setAuth("recover");
+      history.replaceState(history.state, "", location.pathname + location.search);
+    };
+    openRecovery();
+    window.addEventListener("hashchange", openRecovery);
+    return () => window.removeEventListener("hashchange", openRecovery);
+  }, [connecting]);
   useEffect(() => {
     if (!connectionError?.retryable) return;
     const id = sessionId.current;
@@ -1598,7 +1638,19 @@ export function PlayerApp({ replay }) {
       </button>
     );
   }
+  usePhoneRuntime({player:barPlayer,lines:lyricsData.lines,prefs,like,lyrics,closeLyrics:()=>showLyrics(false),back:()=>{
+    if(menu)setMenu(null);
+    else if(discussion)discuss(null);
+    else if(drawer)showQueue(false);
+    else if(phoneMenu)setPhoneMenu(false);
+    else if(lyrics)showLyrics(false);
+    else if(nav.length>1)navigateBack();
+    else if(page!=="home")setNav([{page:"home"}]);
+    else return false;
+    return true;
+  }});
   function content() {
+    if(android && page==="mine")return <PhoneLibrary {...{user,connect,go,likes,files,db,tracks,pickFolder,guest}} history={currentRows} create={()=>ready?setCreate({}):connect()}/>;
     if (page === "bili" && verified && !guest)
       return (
         <BiliPage
@@ -1856,7 +1908,11 @@ export function PlayerApp({ replay }) {
       (p) => p.id === data?.id && p.provider === source,
     );
     return (
-      <>
+      <LibraryView
+        entry={entry} tracks={rows} ready={ready || !online} progress={importProgress}
+        {...{importing,importMusic,pick,pickFolder,connect,verified,notify}}
+      >
+        {(visibleRows, toolbar, durationText) => <>
         <div className="collection">
           {cover ? (
             <Art track={cover} />
@@ -1870,15 +1926,17 @@ export function PlayerApp({ replay }) {
             <p>
               {rows.length}
               {t(" 首歌曲", " tracks")}
+              {durationText && <span className="list-duration">{durationText}</span>}
             </p>
             <div className="actions-line">
               {!!rows.length && (
                 <button
                   className="primary"
-                  onClick={() => player.play(rows[0], rows)}
+                  disabled={!visibleRows.length}
+                  onClick={() => player.play(visibleRows[0], visibleRows)}
                 >
                   <Play size={16} fill="currentColor" />
-                  {t("播放全部", "Play all")}
+                  {rows.length === visibleRows.length ? t("播放全部", "Play all") : t("播放筛选结果", "Play matches")}
                 </button>
               )}
               {!!rows.length &&
@@ -1998,14 +2056,17 @@ export function PlayerApp({ replay }) {
           </div>
         </div>
 
+        {toolbar}
         {!ready && online ? (
           <div className="empty">
             <button className="primary" onClick={connect}>
               {t("登录并连接音源", "Sign in and connect")}
             </button>
           </div>
+        ) : visibleRows.length ? (
+          renderTracks(visibleRows)
         ) : rows.length ? (
-          renderTracks(rows)
+          <div className="empty">{t("没有符合筛选条件的歌曲", "No matching tracks")}</div>
         ) : (
           <div className="empty">
             {loading || importing ? (
@@ -2031,19 +2092,24 @@ export function PlayerApp({ replay }) {
             )}
           </div>
         )}
-      </>
+      </>}
+      </LibraryView>
     );
   }
   return (
     <main
       style={{ ...designStyle(prefs), "--shell-alpha": prefs.shellAlpha + "%" }}
+      data-phone-menu={android && phoneMenu ? "open":undefined}
+      data-phone-playing={android && lyrics ? "open":undefined}
+      data-has-track={android && barTrack.id ? "yes":undefined}
       data-material={prefs.shellMaterial}
       data-player-ink={designInk(prefs)}
       data-line-align={prefs.lyricAlign}
       className={
         "shell " +
         (collapsed ? "collapsed" : "") +
-        (fullscreen ? " theatre" : "")
+        (fullscreen ? " theatre" : "") +
+        (cinema ? " full-listen" : "")
       }
     >
       <ShellArt />
@@ -2056,7 +2122,9 @@ export function PlayerApp({ replay }) {
         state={updates}
         quiet={!!(lyrics || fullscreen || auth || policy || drawer)}
       />
-      <aside className="sidebar" inert={onStage}>
+      {android && phoneMenu && <button className="phone-shade" aria-label={t("关闭菜单","Close menu")} onClick={()=>setPhoneMenu(false)}/>}
+      {android && !lyrics && <AndroidNav page={page} go={go} stage={enterLyricStage} close={()=>setPhoneMenu(false)} />}
+      <aside className="sidebar" inert={onStage || (android && !phoneMenu)} onClick={android ? e=>{if(e.target.closest("button"))setPhoneMenu(false)} : undefined}>
         <div className="side-top" data-tauri-drag-region="">
           <Brand />
           <button
@@ -2200,9 +2268,11 @@ export function PlayerApp({ replay }) {
       </aside>
       <div className="workspace" inert={onStage}>
         <header className="topbar" data-tauri-drag-region="">
+          {android && <button className="phone-mark" onClick={()=>setPhoneMenu(true)} aria-label={t("打开菜单","Menu")}><img alt="" src="/mint.png" /></button>}
           <Icon
             label={t("切换侧栏", "Toggle sidebar")}
             onClick={() => {
+              if(android){setPhoneMenu(true);return;}
               collapse(!collapsed);
               update({ sidebarCollapsed: !collapsed });
             }}
@@ -2389,7 +2459,7 @@ export function PlayerApp({ replay }) {
         )
       )}
       {drawer && <Queue player={barPlayer} close={() => showQueue(false)} />}
-      {!onStage && (
+      {!onStage && (!android || !!barTrack.id || lyrics) && (
         <Bar
           commentsOpen={commentTrack?.id === barTrack.id}
           changeRadioOrder={changeRadioOrder}
@@ -2435,7 +2505,7 @@ export function PlayerApp({ replay }) {
         />
       )}
       {auth && (
-        <Login onClose={() => setAuth(false)} onSuccess={restoreSession} />
+        <Login initialForgot={auth === "recover"} onClose={() => setAuth(false)} onSuccess={restoreSession} />
       )}
       {policy && (
         <Policy
@@ -2527,7 +2597,8 @@ export function PlayerApp({ replay }) {
         ref={folderInput}
         type="file"
         multiple
-        webkitdirectory=""
+        webkitdirectory={isNativeAndroid ? undefined : ""}
+        accept={isNativeAndroid ? "application/x-mint-tree" : undefined}
         hidden
         onChange={(e) => {
           const files = Array.from(e.target.files);

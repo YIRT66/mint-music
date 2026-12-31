@@ -94,8 +94,11 @@ export function FoliaStage({ player, rows, mode, failed }) {
         failed(true);
       }
     }
-    function tick() {
+    function tick(event) {
+      // 播放中的 timeupdate 与屏幕刷新可能落在同一帧，只让 RAF 驱动画面。
+      if (event?.type === "timeupdate" && frame && !audio.paused && !document.hidden) return;
       cancelAnimationFrame(frame);
+      frame = 0;
       if (!live || !engine.current) return;
       const time = audio.currentTime || 0,
         paused = audio.paused || document.hidden;

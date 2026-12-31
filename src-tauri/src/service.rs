@@ -208,6 +208,9 @@ fn route_allowed(path: &str) -> bool {
                 | "/v1/auth/register"
                 | "/v1/auth/logout"
                 | "/v1/auth/email-code"
+                | "/v1/auth/password-reset/code"
+                | "/v1/auth/password-reset"
+                | "/v1/auth/change-password"
         ) || route.starts_with("/v1/mobile/")
             || route.starts_with("/v1/legal/")
             || route.starts_with("/v1/devices/")

@@ -1,3 +1,4 @@
+import {android} from "./androidBridge.mjs";
 import { useEffect, useRef } from "react";
 import { useUI, accentColors } from "./ui";
 // 与 PV 的浮名模式使用相同的图形、笔触与视差。引导不载入歌词引擎和用户的自定义壁纸。
@@ -27,7 +28,7 @@ export function GuideScene({ step }) {
         function size() {
           w = el.clientWidth;
           h = el.clientHeight;
-          scale = Math.min(devicePixelRatio, 1.4, 1600 / Math.max(1, w));
+          scale = Math.min(devicePixelRatio, android ? 1 : 1.4, 1600 / Math.max(1, w));
           el.width = Math.round(w * scale);
           el.height = Math.round(h * scale);
           scene = buildFumeBackgroundScene({
@@ -40,8 +41,8 @@ export function GuideScene({ step }) {
         function paint(now) {
           if (stopped) return;
           if (!reduced) frame = requestAnimationFrame(paint);
-          if (!reduced && now - last < 32) return;
           const { step, accent } = sceneState.current;
+          if (!reduced && now - last < (android && step > 0 && step < 6 ? 64 : 32)) return;
           const delta = Math.min(64, now - last);
           last = now;
           progress +=

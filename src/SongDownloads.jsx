@@ -1,3 +1,4 @@
+import { isNativeAndroid, phone } from "./androidBridge.mjs";
 import { useState, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Dialog } from "./ui";
@@ -20,6 +21,7 @@ export function useSongDownloads({
       total = list.length;
     active.current = true;
     cancel.current = false;
+    let exporting = false;
     let done = 0,
       saved = 0,
       blocked = 0,
@@ -108,6 +110,24 @@ export function useSongDownloads({
               lyrics: typeof lyrics === "string" ? lyrics : "",
             });
           else if (t.id.startsWith("file-") && t.url?.startsWith("blob:")) {
+            if (isNativeAndroid) {
+              if (!exporting) exporting = await phone("exportFolder");
+              const blob = await fetch(t.url).then(r=>r.blob());
+              if (!blob.size) throw Error("本地文件为空");
+              for (let n = 0; n < blob.size; n += 196608) {
+                if (cancel.current) break;
+                const chunk = await new Promise((resolve,reject)=>{
+                  const reader = new FileReader();
+                  reader.onload = ()=>resolve(reader.result.split(",")[1]);
+                  reader.onerror = ()=>reject(Error("读取本地文件失败"));
+                  reader.readAsDataURL(blob.slice(n,n+196608));
+                });
+                await phone("exportChunk",{chunk,...(n?{}:{name:t.filename||t.title,size:blob.size})});
+              }
+              if (cancel.current) break;
+              saved++;
+              continue;
+            }
             const a = document.createElement("a");
             a.href = t.url;
             a.download = t.filename || t.title;
@@ -124,6 +144,7 @@ export function useSongDownloads({
     } catch (e) {
       update(false, e.message || String(e));
     } finally {
+      if (exporting) await phone("exportEnd").catch(()=>{});
       active.current = false;
     }
   }

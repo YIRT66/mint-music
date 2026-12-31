@@ -184,3 +184,71 @@ html[data-theme="dark"] .account-page {
     height: 42px;
   }
 }
+/* Desktop account card treatment. */
+@media (min-width: 700px) and (pointer: fine) {
+  .account-page .identity-row {
+    position: relative;
+    overflow: hidden;
+    padding: 20px 22px;
+    border-color: color-mix(
+      in srgb,
+      var(--service-active) 16%,
+      var(--service-edge)
+    );
+    box-shadow: 0 12px 30px #06110d0b;
+    transition:
+      border-color 0.2s ease,
+      box-shadow 0.2s ease,
+      transform 0.2s ease;
+  }
+  .account-page .identity-row::after {
+    content: "";
+    position: absolute;
+    width: 180px;
+    height: 180px;
+    right: -64px;
+    top: -94px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--service-active) 10%, transparent);
+    pointer-events: none;
+  }
+  .account-page .identity-row:hover {
+    border-color: color-mix(
+      in srgb,
+      var(--service-active) 34%,
+      var(--service-edge)
+    );
+    box-shadow: 0 16px 38px #06110d14;
+    transform: translateY(-1px);
+  }
+  .account-page .identity-row > div {
+    position: relative;
+    z-index: 1;
+  }
+  .account-page .identity-row > .session-exit {
+    position: relative;
+    z-index: 1;
+  }
+  .account-page .mint-change-password {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .account-page .provider-list {
+    overflow: hidden;
+    box-shadow: 0 8px 24px #06110d08;
+  }
+  .account-page .provider-row {
+    padding: 15px 2px;
+    transition:
+      background-color 0.18s ease,
+      padding-left 0.18s ease,
+      padding-right 0.18s ease;
+  }
+  .account-page .provider-row:hover {
+    padding-left: 8px;
+    padding-right: 8px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--ink) 3%, transparent);
+  }
+}

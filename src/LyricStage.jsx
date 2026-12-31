@@ -1,3 +1,4 @@
+import { RotateButton } from "./AndroidUI";
 import { SlidingGroup } from "./SlidingGroup";
 import { matches } from "./shortcuts.mjs";
 import { useState, useRef, useEffect, useLayoutEffect, useMemo } from "react";
@@ -96,6 +97,7 @@ function useStageTime(root, player, lines, scene) {
   const { prefs, reduced } = useUI();
   const { audio, current } = player;
   const [active, setActive] = useState(-1);
+  const redrawStage = useRef(null);
   const tokens = useMemo(
     () =>
       lines.map((l, i) =>
@@ -107,11 +109,14 @@ function useStageTime(root, player, lines, scene) {
     const panel = root.current;
     const print = scene === "auto" || printModes.includes(scene);
     const beams = Array.from(panel.querySelectorAll(".mw-beams i"));
+    const hand = scene === "orbit" ? panel.querySelector(".ast-hand") : null;
+    const moon = scene === "orbit" ? panel.querySelector(".ast-satellite") : null;
     let raf = 0,
       last = -2,
       lastTime = -1,
       els = [],
-      hot = -1;
+      hot = -1,
+      fill = -1;
     const draw = () => {
       cancelAnimationFrame(raf);
       if (document.hidden) return;
@@ -121,10 +126,10 @@ function useStageTime(root, player, lines, scene) {
         !audio.paused &&
         scene !== "wall" &&
         !print &&
-        (scene === "orbit" || beams.length || lines.length)
+        (scene === "orbit" || beams.length || (prefs.karaoke && lines.length))
       )
         raf = requestAnimationFrame(draw);
-      if (now === lastTime && els.length) return;
+      if (now === lastTime && (els.length || scene === "wall" || print)) return;
       lastTime = now;
       if (!reduced && beams.length)
         beams.forEach((beam, i) => {
@@ -141,8 +146,6 @@ function useStageTime(root, player, lines, scene) {
         hot = -1;
       }
       if (scene === "orbit") {
-        const hand = panel.querySelector(".ast-hand"),
-          moon = panel.querySelector(".ast-satellite");
         if (hand) hand.style.transform = "rotate(" + (now * 6 + 35) + "deg)";
         if (moon)
           moon.style.transform =
@@ -165,20 +168,22 @@ function useStageTime(root, player, lines, scene) {
         );
       if (!els.length) return;
       const words = tokens[row];
-      let k = 0;
+      let k = hot >= 0 && now >= words[hot]?.start ? hot : 0;
       while (k < words.length - 1 && now >= words[k + 1].start) k++;
       if (hot !== k) {
         hot = k;
+        fill = -1;
         els.forEach((el, i) => {
           el.classList.toggle("sung", i < k);
           el.classList.toggle("lit", i === k);
         });
       }
       const word = words[k];
-      els[k]?.style.setProperty(
-        "--inked",
-        Math.round(wordProgress(now, word.start, word.duration) * 100) + "%",
-      );
+      const progress = Math.round(wordProgress(now, word.start, word.duration) * 100);
+      if (fill !== progress) {
+        fill = progress;
+        els[k]?.style.setProperty("--inked", progress + "%");
+      }
     };
     const events = [
       "timeupdate",
@@ -192,11 +197,13 @@ function useStageTime(root, player, lines, scene) {
       lastTime = -1;
       draw();
     };
+    redrawStage.current = refresh;
     events.forEach((e) => audio.addEventListener(e, refresh));
     document.addEventListener("visibilitychange", refresh);
     draw();
     return () => {
       cancelAnimationFrame(raf);
+      redrawStage.current = null;
       events.forEach((e) => audio.removeEventListener(e, refresh));
       document.removeEventListener("visibilitychange", refresh);
     };
@@ -210,8 +217,11 @@ function useStageTime(root, player, lines, scene) {
     current.id,
     current.duration,
     root,
-    active,
   ]);
+  // 暂停状态下没有下一帧，等新歌词节点提交后对齐到拖动位置。
+  useLayoutEffect(() => {
+    if (audio.paused) redrawStage.current?.();
+  }, [active, audio]);
   return { active, tokens };
 }
 
@@ -863,6 +873,7 @@ export default function LyricStage({
           </button>
         )}
         <span data-tauri-drag-region="" />
+        <RotateButton />
         {watchVideo && (
           <Icon label={t("返回视频", "Return to video")} onClick={watchVideo}>
             <MonitorPlay />

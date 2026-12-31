@@ -151,8 +151,18 @@ fn main() {
         .register_asynchronous_uri_scheme_protocol("mintstream", streams::handle)
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .on_webview_event(|view, event| {
+            if view.label() == "main" {
+                if let tauri::WebviewEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+                    local::remember_drop(view.app_handle(), paths);
+                }
+            }
+        })
         .on_window_event(|window, event| {
             if window.label() == "main" {
+                if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+                    local::remember_drop(window.app_handle(), paths);
+                }
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                     if window.state::<TrayMode>().0.load(Ordering::Relaxed) && window.hide().is_ok()
                     {
@@ -183,6 +193,7 @@ fn main() {
                 corners::install(&window);
             }
             app.manage(TrayMode::default());
+            app.manage(local::DroppedPaths::default());
             app.manage(output::AudioOutput::default());
             app.manage(streams::Streams::new()?);
             let _ = setup_tray(app);

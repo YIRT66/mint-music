@@ -28,6 +28,12 @@ import { MiniPlayer } from "./MiniPlayer";
 import { normalizeDesign, designDefaults } from "./PlayerDesign";
 
 import "./discussionPanel.css";
+import "./cinema.css";
+import "./typography.css";
+import "./workspace.css";
+if (import.meta.env.MODE === "android") import("./android.css");
+import { android } from "./androidBridge.mjs";
+if (android) document.documentElement.dataset.android = "true";
 import { webPlayer } from "./webMode.mjs";
 if (webPlayer) document.documentElement.dataset.webPlayer = "true";
 
@@ -43,8 +49,9 @@ function useMatch(query) {
 }
 function Root() {
   const [prefs, setPrefs] = useState(() =>
-    normalizeDesign(savedPrefs({ ...defaults, ...designDefaults })),
+    normalizeDesign(savedPrefs({ ...defaults, ...designDefaults, ...(android ? {phoneMedia:true,phoneSwipe:true,keepScreen:true,volume:1,settingsTab:"audio"}:{}) })),
   );
+  useLayoutEffect(() => { window.dispatchEvent(new Event("mint:ready")); }, []);
   const [guide, setGuide] = useState(
     () => (!webPlayer && !load("ready", false)) || location.hash === "#guide",
   );
@@ -83,6 +90,7 @@ function Root() {
     root.dataset.density = prefs.compact ? "compact" : "normal";
     root.lang = t("zh-CN", "en");
     root.dataset.accent = prefs.accent;
+    root.dataset.uiFont = prefs.uiFont === "system" ? "system" : "mint";
     root.style.setProperty("--base", accentColors[prefs.accent]);
     save("preferences", prefs);
   }, [prefs, systemDark, reduced, t]);

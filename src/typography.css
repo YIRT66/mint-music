@@ -1,0 +1,50 @@
+/* 英文与计时数字使用 Inter，中文按界面、扩展字符两级载入。 */
+@font-face {
+  font-family:"Mint Inter";
+  src:url("./fonts/inter-latin.woff2") format("woff2");
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+@font-face {
+  font-family:"Mint Sans SC";
+  src:url("./fonts/noto-ui.woff2") format("woff2");
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+@font-face {
+  font-family:"Mint Library SC";
+  src:url("./fonts/noto-library.woff2") format("woff2");
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+html {
+  --native-type:"Segoe UI Variable","Segoe UI","Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;
+  --mint-type:"Mint Inter","Mint Sans SC","Mint Library SC",var(--native-type);
+  --ui-type:var(--mint-type);
+  font-family:var(--ui-type);
+  font-optical-sizing:auto;
+}
+html[data-ui-font=system] {--ui-type:var(--native-type)}
+body,button,input,select,textarea {font-family:inherit}
+:where(.song time,.timeline,.queue-button,.seek-time,.library-summary,.settings-scroll output,.ast-dock small,.lyrics-time,.playerbar .extras) {font-variant-numeric:tabular-nums}
+html:not([data-ui-font=system]) :is(.song-name strong,.playerbar .now-title,.queue-row .details strong) {font-weight:610;letter-spacing:-.012em}
+html:not([data-ui-font=system]) .song :is(.artist,.album-name,time) {font-weight:440}
+html:not([data-ui-font=system]) .preferences .settings-nav button {font-weight:520}
+html:not([data-ui-font=system]) .preferences .settings-nav button[aria-pressed=true]{font-weight:670}
+html:not([data-ui-font=system]) :is(.collection h1,.preferences h1,.preferences h2,.sleeve h1) {font-weight:710;letter-spacing:-.026em}
+html:not([data-ui-font=system]) .viewport .song-name strong {line-height:1.45}
+html:not([data-ui-font=system]) .library-find input {font-weight:430}
+.preferences .type-choice {flex-wrap:wrap;column-gap:12px;row-gap:8px}
+.preferences .type-choice .segments {width:auto;max-width:100%;margin:0 0 0 auto;flex:none}
+.preferences .type-choice .segments button {padding:6px 15px;min-width:0;line-height:1.4;font-size:14px;white-space:nowrap}
+.preferences .type-choice [data-choice=mint] {font-family:var(--mint-type)}
+.preferences .type-choice [data-choice=system] {font-family:var(--native-type)}
+.preferences .type-sample {display:flex;flex-direction:column;align-items:flex-start;min-width:0;gap:3px}
+.preferences .type-sample small {font-size:12px;line-height:1.5;color:var(--muted);font-variant-numeric:tabular-nums}
+@media (max-width:600px) {
+  .preferences .type-choice .segments button {padding:5px 11px}
+  .preferences .type-sample small {display:none}
+}

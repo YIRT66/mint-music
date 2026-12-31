@@ -106,6 +106,9 @@ export function Onboarding({ finish, replay }) {
     t("关于我们", "About us"),
   ];
   useLayoutEffect(() => {
+    if (step > 0 && step < 6) {
+      scope.current.querySelectorAll(".step-body, .step-content, .guide-access").forEach(el=>{el.scrollTop=0;});
+    }
     if (step > 0 && step < 6)
       scope.current
         .querySelector(".step-content h1")
@@ -402,7 +405,7 @@ export function Onboarding({ finish, replay }) {
           className="zoom"
           onClose={() => setZoom(false)}
         >
-          <img src="/art/desktop.webp" alt="Mint Music 2.3.10" />
+          <img src="/art/desktop.webp" alt="Mint Music 2.3.11" />
         </Dialog>
       )}
     </main>

@@ -1,3 +1,5 @@
+import { android } from "./androidBridge.mjs";
+import { MobileOverlay } from "./AndroidUI";
 import { SlidingGroup } from "./SlidingGroup";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -396,7 +398,7 @@ export function LyricsSettings() {
         </div>
       </div>
       <div className="prefs-block caption-layout">
-        {desktop ? (
+        {android ? <MobileOverlay/> : desktop ? (
           <>
             <Toggle
               field="desktopLyrics"

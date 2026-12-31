@@ -652,6 +652,7 @@
     var(--caption-accent) var(--sung, 0%),
     var(--caption-color) var(--sung, 0%)
   );
+  -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
@@ -731,6 +732,7 @@
 }
 .caption-demo strong {
   background: linear-gradient(90deg, var(--demo-color) 53%, currentColor 53%);
+  -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
   font-weight: 700;
