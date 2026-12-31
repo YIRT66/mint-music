@@ -1,4 +1,5 @@
 import { RotateButton } from "./AndroidUI";
+import { PlaybackQuality } from "./PlaybackQuality";
 import { SlidingGroup } from "./SlidingGroup";
 import { matches } from "./shortcuts.mjs";
 import { useState, useRef, useEffect, useLayoutEffect, useMemo } from "react";
@@ -621,6 +622,7 @@ export default function LyricStage({
     function key(e) {
       if (
         e.defaultPrevented ||
+        e.target.closest?.(".picker-menu, .playback-quality") ||
         e.isComposing ||
         document.documentElement.hasAttribute("data-binding")
       )
@@ -1025,6 +1027,7 @@ export default function LyricStage({
           >
             <Mode />
           </Icon>
+          <PlaybackQuality player={p} />
           <div className="ast-volume">
             <Icon
               label={prefs.volume ? t("静音", "Mute") : t("取消静音", "Unmute")}

@@ -4,7 +4,6 @@ import { webPlayer } from "./webMode.mjs";
 import { LibraryView } from "./LibraryView.jsx";
 import { useSmoothWheel } from "./useSmoothWheel";
 import { usePlayerChrome } from "./usePlayerChrome";
-import { preferred } from "./entitlements.mjs";
 import { artworkTile } from "./ui";
 import { getWallCache, resetWallCache } from "./wallCache.mjs";
 import { usePlugins, PluginPanel, PluginHost } from "./Plugins.jsx";
@@ -91,7 +90,6 @@ import {
   warmLists,
   platformLibrary,
   getPlaylist,
-  warmTrack,
 } from "./cache";
 import { useLibrary } from "./useLibrary";
 import { BiliPage, BiliListening } from "./BiliPage";
@@ -280,6 +278,7 @@ export function PlayerApp({ replay }) {
   }, [owner, source, prefs.preload, prefs.wallMemory]);
   const player = usePlayer({
     statuses,
+    localTracks,
     prefs,
     t,
     notify,
@@ -689,13 +688,14 @@ export function PlayerApp({ replay }) {
   }, [entry]);
   function record(track, skipped) {
     const target = libraryOf(track);
+    const at = Date.now();
     target.change((db) => {
       const old = db.listenStats?.[track.id] || {};
       const stats = {
         ...old,
         plays: (old.plays || 0) + (skipped ? 0 : 1),
         skips: (old.skips || 0) + (skipped ? 1 : 0),
-        lastPlayed: Date.now(),
+        lastPlayed: at,
       };
       return remember(db, track, {
         history: [
@@ -704,7 +704,7 @@ export function PlayerApp({ replay }) {
         ].slice(0, 500),
         listenStats: { ...db.listenStats, [track.id]: stats },
       });
-    });
+    }, { playback: track });
   }
   function like(track) {
     const target = libraryOf(track);
@@ -1211,7 +1211,7 @@ export function PlayerApp({ replay }) {
         player.play(batch[0], batch, true);
       }
       if (reset && prefs.preload && batch[0])
-        warmTrack(preferred(batch[0], prefs));
+        player.prepare(batch[0]);
       if (!music?.length)
         setFailure(t("这个音源暂时没有漫游曲目", "No radio tracks available"));
     });

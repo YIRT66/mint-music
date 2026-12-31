@@ -1,4 +1,5 @@
 import { RotateButton } from "./AndroidUI";
+import { PlaybackQuality } from "./PlaybackQuality";
 import { android } from "./androidBridge.mjs";
 import { SlidingGroup } from "./SlidingGroup";
 import { useEffect, useLayoutEffect, useRef, useState, useMemo, useDeferredValue } from "react";
@@ -276,6 +277,7 @@ export function Bar({
         <Timeline audio={audio} current={current} />
       </div>
       <div className="extras">
+        <PlaybackQuality player={p} />
         <Icon
           label={prefs.volume ? t("静音", "Mute") : t("取消静音", "Unmute")}
           onClick={() => {

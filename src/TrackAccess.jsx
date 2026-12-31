@@ -8,6 +8,7 @@ import {
   memberIds,
   isVip,
   qualityOptions,
+  requestedQuality,
 } from "./entitlements.mjs";
 export function TrackAccess({ track, statuses = [] }) {
   const { prefs, update, t, sourceLabel } = useUI();
@@ -25,7 +26,8 @@ export function TrackAccess({ track, statuses = [] }) {
     : unknown
       ? t("平台未返回会员状态", "Status unavailable")
       : t("未检测到已关联的会员", "No linked membership");
-  const selection = prefs.musicQuality?.[id];
+  const selection = requestedQuality(track, prefs);
+  const global = prefs.globalQuality && prefs.globalQuality !== "auto";
   return (
     <>
       {vip && (
@@ -50,12 +52,23 @@ export function TrackAccess({ track, statuses = [] }) {
         <Picker
           className="track-quality"
           label={t("播放音质", "Audio quality") + " · " + track.title}
+          title={
+            global
+              ? t(
+                  "单独设置音源将把全局音质切回自动",
+                  "A per-source selection switches global quality to Auto",
+                )
+              : undefined
+          }
           options={[{ value: "auto", label: t("自动", "Auto") }, ...options]}
           value={
             options.some((x) => x.value === selection) ? selection : "auto"
           }
           onChange={(value) =>
-            update({ musicQuality: { ...prefs.musicQuality, [id]: value } })
+            update({
+              globalQuality: "auto",
+              musicQuality: { ...prefs.musicQuality, [id]: value },
+            })
           }
         />
       )}
@@ -132,8 +145,8 @@ export function MembershipSettings({ statuses = [], refresh }) {
       </div>
       <p className="membership-note">
         {t(
-          "音质选择在下次播放时生效。跨平台播放会核对歌曲、歌手、时长和授权。",
-          "Quality changes apply on the next play. Matching checks the title, artist, duration and playback rights.",
+          "在播放条统一调整音质。选择「自动」恢复各音源的设置，单独调整音源也会切回「自动」。实际音质取决于曲目和账号权限。",
+          "Choose a global quality in the player. Auto restores per-source preferences. Editing a source switches back to Auto. Quality depends on availability and access.",
         )}
       </p>
     </>

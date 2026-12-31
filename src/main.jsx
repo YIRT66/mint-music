@@ -31,6 +31,7 @@ import "./discussionPanel.css";
 import "./cinema.css";
 import "./typography.css";
 import "./workspace.css";
+import "./playbackQuality.css";
 if (import.meta.env.MODE === "android") import("./android.css");
 import { android } from "./androidBridge.mjs";
 if (android) document.documentElement.dataset.android = "true";

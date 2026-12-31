@@ -265,7 +265,7 @@
           entry.code !== 200)
       )
         fail("rights");
-      return { url: pic(entry.url) };
+      return { url: pic(entry.url), quality: Number(entry.br) || undefined };
     }
     if (action === "lyrics") {
       const data = await call("song/lyric", { id, lv: -1, tv: -1 });

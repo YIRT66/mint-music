@@ -129,11 +129,11 @@ pub async fn music_site(
         return Err("无效操作".into());
     }
     let clear = action == "clear";
-    if clear && provider == "netease" {
-        if let Some(worker) = app.get_webview_window(&crate::netease::label(&profile)) {
+    if clear {
+        if let Some(worker) = app.get_webview_window(&crate::netease::label(&profile, &provider)) {
             let _ = worker.destroy();
         }
-        app.state::<crate::streams::Streams>().clear_netease();
+        app.state::<crate::streams::Streams>().clear_site(&provider);
     }
     let site = if let Some(site) = existing {
         if !clear && (playlist.is_some() || action == "library") {

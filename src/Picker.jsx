@@ -3,7 +3,18 @@ import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
 
 // 菜单挂在根节点之外，避开滚动容器和入场动画的裁切。
-export function Picker({ label, options, value, onChange, className = "" }) {
+export function Picker({
+  label,
+  options,
+  value,
+  onChange,
+  className = "",
+  menuClassName = "",
+  heading,
+  hint,
+  menuWidth = 220,
+  title,
+}) {
   const anchor = useRef(null),
     panel = useRef(null),
     id = useId();
@@ -36,7 +47,7 @@ export function Picker({ label, options, value, onChange, className = "" }) {
       const above = bottom < Math.min(box.scrollHeight, 360) && top > bottom;
       const width = Math.min(
         innerWidth - 24,
-        Math.min(300, Math.max(220, r.width)),
+        Math.min(300, Math.max(menuWidth, r.width)),
       );
       const left = Math.max(
         12,
@@ -83,10 +94,12 @@ export function Picker({ label, options, value, onChange, className = "" }) {
       document.removeEventListener("pointerdown", outside, true);
       document.removeEventListener("scroll", scroll, true);
     };
-  }, [open, options.length]);
+  }, [open, options.length, menuWidth]);
   useLayoutEffect(() => {
     if (open)
-      panel.current?.children[focus]?.scrollIntoView({ block: "nearest" });
+      panel.current
+        ?.querySelectorAll('[role="option"]')
+        [focus]?.scrollIntoView({ block: "nearest" });
   }, [open, focus]);
   function key(e) {
     if (e.key === "Tab") {
@@ -127,6 +140,7 @@ export function Picker({ label, options, value, onChange, className = "" }) {
       <button
         type="button"
         className={"picker " + className}
+        title={title}
         ref={anchor}
         role="combobox"
         aria-label={label}
@@ -140,16 +154,17 @@ export function Picker({ label, options, value, onChange, className = "" }) {
         }}
       >
         {selected.icon}
-        <span>{selected.label}</span>
+        <span>{selected.shortLabel ?? selected.label}</span>
         <ChevronDown size={16} />
       </button>
       {open &&
         createPortal(
           <div
             id={id}
-            className="picker-menu"
+            className={("picker-menu " + menuClassName).trim()}
             role="listbox"
             aria-label={label}
+            aria-describedby={hint ? id + "-hint" : undefined}
             tabIndex={-1}
             aria-activedescendant={id + "-" + focus}
             onKeyDown={key}
@@ -162,6 +177,11 @@ export function Picker({ label, options, value, onChange, className = "" }) {
             }}
             ref={panel}
           >
+            {heading && (
+              <div role="presentation" className="picker-heading">
+                {heading}
+              </div>
+            )}
             {options.map((item, i) => (
               <button
                 type="button"
@@ -179,10 +199,22 @@ export function Picker({ label, options, value, onChange, className = "" }) {
                 onClick={() => pick(i)}
               >
                 {item.icon}
-                <span>{item.label}</span>
+                <span>
+                  {item.label}
+                  {item.detail && <small>{item.detail}</small>}
+                </span>
                 {item.value === value && <Check size={17} />}
               </button>
             ))}
+            {hint && (
+              <div
+                role="presentation"
+                className="picker-hint"
+                id={id + "-hint"}
+              >
+                {hint}
+              </div>
+            )}
           </div>,
           document.body,
         )}

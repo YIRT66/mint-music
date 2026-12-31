@@ -1,4 +1,5 @@
 import { TrackAccess } from "./TrackAccess";
+import { shouldSkipAudioCache } from "./entitlements.mjs";
 import { RadioBackdrop } from "./RadioBackdrop";
 import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
@@ -51,6 +52,26 @@ export function TrackList({
 }) {
   const { t } = useUI();
   const { ref, start, end, before, after } = useWindowedRows(rows.length);
+  const hover = useRef(null);
+  // 列表停留后仅准备首曲的短期播放授权，不随滚动逐行发请求。
+  const first = rows[0];
+  const prepare = useRef(player.prepare);
+  prepare.current = player.prepare;
+  useEffect(() => {
+    if (!first?.id || first.id === player.current.id || shouldSkipAudioCache(first) ||
+        ["local","bilibili"].includes(sourceOf(first))) return;
+    const timer = setTimeout(() => {
+      const box = ref.current?.getBoundingClientRect();
+      if (box?.width && box.top >= 0 && box.top < window.innerHeight && !hover.current)
+        prepare.current?.(first, true);
+    }, 650);
+    return () => clearTimeout(timer);
+  }, [first?.id]);
+  const clearHover = () => {
+    clearTimeout(hover.current);
+    hover.current = null;
+  };
+  useEffect(() => clearHover, [rows, player.current.id]);
   const likedIds = useMemo(() => new Set(db.liked), [db.liked]);
   function play(track) {
     if (
@@ -86,7 +107,14 @@ export function TrackList({
             }}
           >
             <div className="song-main">
-              <button className="song-name" onClick={() => play(track)}>
+              <button className="song-name" onClick={() => play(track)}
+                onPointerEnter={e => {
+                  clearHover();
+                  if (!active && e.pointerType === "mouse")
+                    hover.current = setTimeout(() => player.prepare?.(track, true), 230);
+                }}
+                onPointerLeave={clearHover}
+                onPointerDown={clearHover}>
                 <div className="small-art">
                   <Art track={track} />
                   <span>{active && player.playing ? <Pause /> : <Play />}</span>

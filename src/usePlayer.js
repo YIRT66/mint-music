@@ -1,9 +1,13 @@
 import { anySignal } from "./abortSignals.mjs";
-import { alternatives, preferred } from "./entitlements.mjs";
+import {
+  alternatives,
+  localRecordingIndex,
+  preferred,
+} from "./entitlements.mjs";
 import { report } from "./diagnostics";
 import { searchPage } from "./cache";
 import { sources } from "./core.mjs";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   playable,
   storeAudio,
@@ -11,6 +15,7 @@ import {
   focusPlayback,
   invalidateStream,
   playbackSource,
+  cachedAudioUrl,
 } from "./cache";
 import { attachOutput, detachOutput } from "./audioOutput";
 import { desktop } from "./platform";
@@ -39,8 +44,34 @@ async function startStream(audio, signal, timeout, t) {
   }
 }
 
+function qualityKey(track, prefs) {
+  return prefs.globalQuality && prefs.globalQuality !== "auto"
+    ? prefs.globalQuality
+    : "auto:" + (prefs.musicQuality?.[sourceOf(track)] || "");
+}
+
+// 暂停中换流也要确认新地址能读取元数据，且不能短暂发声。
+function waitForMetadata(audio, signal) {
+  return new Promise((resolve, reject) => {
+    const done = (e) => {
+      clearTimeout(timer);
+      audio.removeEventListener("loadedmetadata", done);
+      audio.removeEventListener("error", done);
+      signal.removeEventListener("abort", done);
+      if (e?.type === "loadedmetadata") resolve();
+      else
+        reject(signal.reason || audio.error || new Error("Metadata timeout"));
+    };
+    const timer = setTimeout(done, 10000);
+    audio.addEventListener("loadedmetadata", done);
+    audio.addEventListener("error", done);
+    signal.addEventListener("abort", done);
+  });
+}
+
 export function usePlayer({
   statuses = [],
+  localTracks,
   prefs,
   notify,
   t,
@@ -78,7 +109,40 @@ export function usePlayer({
     restored = useRef("");
   const queueRef = useRef(queue),
     streamTrack = useRef(null),
-    shufflePlan = useRef(null);
+    shufflePlan = useRef(null),
+    qualityBase = useRef(null),
+    qualityIntent = useRef(null);
+  const [qualityChanging, setQualityChanging] = useState(false);
+  const localCopy = useMemo(
+    () =>
+      localRecordingIndex(
+        prefs.preferLocalAudio && prefs.globalQuality === "auto"
+          ? localTracks || []
+          : [],
+      ),
+    [localTracks, prefs.preferLocalAudio, prefs.globalQuality],
+  );
+  const lastHint = useRef(0);
+  function prepare(track, intentOnly = false) {
+    if (
+      !track?.id ||
+      !prefs.preload ||
+      prefs.guestMode ||
+      navigator.connection?.saveData ||
+      navigator.onLine === false ||
+      starting.current ||
+      document.hidden
+    )
+      return;
+    const selected = preferred(track, prefs);
+    if (localCopy(selected)) return;
+    if (intentOnly) {
+      const now = Date.now();
+      if (now - lastHint.current < 1100 || !prefs.preloadAudio) return;
+      lastHint.current = now;
+    }
+    return warmTrack(selected, prefs.preloadAudio, intentOnly);
+  }
   useEffect(() => {
     if (!playing) return;
     const index = queue.findIndex((t) => t.id === current.id);
@@ -112,7 +176,13 @@ export function usePlayer({
         timer = setTimeout(fill, 300);
         return;
       }
-      if (!i && prefs.preloadAudio)
+      if (
+        !i &&
+        prefs.preloadAudio &&
+        !audibleTrack?.localPlayback &&
+        !audibleTrack?.localResolved &&
+        !audibleTrack?.cacheHit
+      )
         storeAudio(streamTrack.current || preferred(current, prefs));
       if (i >= count) return;
       const next =
@@ -120,7 +190,10 @@ export function usePlayer({
           shuffled ? shufflePlan.current?.next : (index + i + 1) % queue.length
         ];
       i++;
-      if (next) await warmTrack(preferred(next, prefs), prefs.preloadAudio);
+      if (next) {
+        const requested = preferred(next, prefs);
+        await warmTrack(requested, prefs.preloadAudio && !localCopy(requested));
+      }
       if (!stopped && !shuffled && i < count) timer = setTimeout(fill, 450);
     }
     timer = setTimeout(fill, 300);
@@ -138,6 +211,9 @@ export function usePlayer({
     prefs.preloadAudio,
     prefs.preloadCount,
     prefs.musicQuality,
+    prefs.globalQuality,
+    localCopy,
+    audibleTrack,
   ]);
   function changeQueue(items) {
     queueRef.current = items;
@@ -307,6 +383,119 @@ export function usePlayer({
     };
   }, [audio, current, scope, prefs.resume]);
 
+  // 首次播放与音质切换共用取消信号。切档不走 play()，不重写队列、历史或漫游状态。
+  useEffect(() => {
+    const base = qualityBase.current;
+    if (
+      !base ||
+      busy ||
+      qualityChanging ||
+      starting.current ||
+      problem ||
+      !audio.getAttribute("src") ||
+      audio.ended
+    )
+      return;
+    const intent = qualityKey(base, prefs);
+    if (qualityIntent.current === intent) return;
+    qualityIntent.current = intent;
+    const selected = preferred(base, prefs);
+    if (selected.quality === streamTrack.current?.quality) return;
+
+    const version = seq.current;
+    const controller = new AbortController();
+    const { signal } = controller;
+    starting.current = controller;
+    const release = focusPlayback(selected);
+    setQualityChanging(true);
+    async function change() {
+      const oldSrc = audio.getAttribute("src");
+      let swapped = false,
+        position,
+        paused;
+      async function load(url) {
+        audio.src = url;
+        audio.currentTime = position;
+        if (paused) await waitForMetadata(audio, signal);
+        else await startStream(audio, signal, 10000, t);
+      }
+      try {
+        // 解析期间原曲继续播放。以真正换流时的位置和暂停状态为准。
+        const file = localCopy(selected);
+        const url = file?.url || (await playable(selected, false, signal));
+        if (
+          signal.aborted ||
+          audio.ended ||
+          audio.getAttribute("src") !== oldSrc
+        )
+          return;
+        if (!url) throw Error("No stream");
+        const audible = file
+          ? { ...base, localPlayback: true }
+          : playbackSource(selected, url);
+        if (sourceOf(audible) !== sourceOf(base) || audible.id !== base.id)
+          throw Error("Different recording");
+        if (url !== oldSrc) {
+          position = audio.currentTime;
+          paused = audio.paused;
+          swapped = true;
+          setBusy(true);
+          try {
+            await load(url);
+          } catch (error) {
+            if (signal.aborted || !cachedAudioUrl(url)) throw error;
+            const fresh = await playable(selected, true, signal);
+            if (signal.aborted) return;
+            await load(fresh);
+            if (signal.aborted) return;
+            streamTrack.current = selected;
+            setAudibleTrack(playbackSource(selected, fresh));
+            return;
+          }
+        }
+        if (signal.aborted) return;
+        streamTrack.current = selected;
+        setAudibleTrack(audible);
+      } catch {
+        if (signal.aborted) return;
+        invalidateStream(selected);
+        if (swapped) {
+          try {
+            await load(oldSrc);
+          } catch {
+            if (!signal.aborted)
+              setProblem(
+                t("无法恢复播放，请重试", "Unable to resume. Please retry."),
+              );
+            return;
+          }
+        }
+        if (!signal.aborted)
+          notify(
+            t(
+              "本曲切换失败，已保留原音质",
+              "Quality change failed. Kept the previous stream.",
+            ),
+          );
+      } finally {
+        release();
+        if (version === seq.current) {
+          starting.current = null;
+          setQualityChanging(false);
+          setBusy(false);
+        }
+      }
+    }
+    void change();
+  }, [
+    prefs.globalQuality,
+    prefs.musicQuality,
+    busy,
+    qualityChanging,
+    problem,
+    audibleTrack,
+  ]);
+
   async function play(track, list, isRadio = false, fromHistory = false) {
     if (!track?.id) return;
     if (prefs.guestMode && sourceOf(track) !== "local") {
@@ -317,6 +506,8 @@ export function usePlayer({
       list = list.filter((row) => sourceOf(row) === "local");
     const version = ++seq.current;
     starting.current?.abort();
+    setQualityChanging(false);
+    qualityBase.current = null;
     const controller = new AbortController();
     starting.current = controller;
     let selected = preferred(track, prefs);
@@ -357,19 +548,25 @@ export function usePlayer({
     try {
       const local = sourceOf(track) === "local",
         bili = sourceOf(track) === "bilibili";
-      const original = selected;
+      let original = selected;
+      let retryDefault = false;
+      const file = localCopy(original);
       // 声卡、原音源和会员匹配并行，任一请求被切歌取消后都不会接管新歌曲。
       const primary = (
-        bili
-          ? biliRequest("play", track.bvid, track.part || 1)
-          : playable(original, false, controller.signal)
+        file
+          ? Promise.resolve(file.url)
+          : bili
+            ? biliRequest("play", track.bvid, track.part || 1)
+            : playable(original, false, controller.signal)
       ).then(
         (value) => ({ value }),
         (error) => ({ error }),
       );
       const lookup = new AbortController();
       const signal = anySignal([controller.signal, lookup.signal]);
-      const matches = alternatives(track, statuses, prefs, searchPage, signal);
+      const matches = file
+        ? Promise.resolve([])
+        : alternatives(track, statuses, prefs, searchPage, signal);
       // 已有有效地址时只给会员搜索一个短暂的优先窗口。原音源失败仍等完整搜索。
       const ready = primary.then(async (result) => {
         if (result.error) return matches;
@@ -406,7 +603,8 @@ export function usePlayer({
           release = focusPlayback(selected);
           streamTrack.current = selected;
         }
-        let receivedStream = false;
+        let receivedStream = false,
+          cached = false;
         try {
           let url;
           if (stream) url = stream.audios?.[n] || stream.audio;
@@ -420,10 +618,16 @@ export function usePlayer({
             url =
               result.value ||
               (await playable(selected, false, controller.signal));
-          } else url = await playable(selected, n > 0, controller.signal);
+          } else
+            url = await playable(
+              selected,
+              n > 0 && !file && !retryDefault,
+              controller.signal,
+            );
           if (version !== seq.current) return;
           if (!url) throw Error(t("没有可用的播放地址", "No playable stream"));
           audio.src = url;
+          cached = cachedAudioUrl(url);
           receivedStream = true;
           audio.currentTime =
             startAt ||
@@ -435,7 +639,23 @@ export function usePlayer({
           if (version !== seq.current) return;
           setProblem("");
           const audible =
-            local || bili ? selected : playbackSource(selected, url);
+            file && !n
+              ? { ...track, localPlayback: true }
+              : local || bili
+                ? selected
+                : playbackSource(selected, url);
+          if (!local && !bili) {
+            const base =
+              sourceOf(audible) === sourceOf(selected)
+                ? candidate
+                  ? choices[attempt]
+                  : track
+                : audible;
+            qualityBase.current = base;
+            qualityIntent.current = qualityKey(base, prefs);
+            if (base === audible && sourceOf(audible) !== sourceOf(selected))
+              streamTrack.current = base;
+          }
           setAudibleTrack(audible);
           if (sourceOf(audible) !== sourceOf(selected)) {
             notify(
@@ -458,8 +678,23 @@ export function usePlayer({
           audio.pause();
           audio.removeAttribute("src");
           audio.load();
-          if (!local) invalidateStream(selected);
+          if (!local && !(file && !n)) invalidateStream(selected);
           if (candidate) continue;
+          // 自选档位取不到资源时，只再尝试一次平台默认档位。
+          if (
+            !n &&
+            !cached &&
+            !local &&
+            !bili &&
+            selected.quality &&
+            e.status !== 401 &&
+            e.status !== 429 &&
+            !e.retryable
+          ) {
+            retryDefault = true;
+            original = track;
+            continue;
+          }
           // 解析接口已负责瞬时故障重试。仅在拿到流之后播放失败时刷新地址。
           if (!bili && (!receivedStream || (e.status >= 400 && e.status < 500)))
             throw e;
@@ -475,7 +710,7 @@ export function usePlayer({
         }
       }
       if (version !== seq.current) return;
-      if (!local && !bili) warmTrack(track, false);
+      if (!local && !bili) warmTrack(preferred(track, prefs), false);
       if (!recorded.current) {
         recorded.current = true;
         onListen(track);
@@ -576,6 +811,8 @@ export function usePlayer({
   function stop() {
     ++seq.current;
     starting.current?.abort();
+    setQualityChanging(false);
+    qualityBase.current = null;
     starting.current = null;
     focusPlayback(null);
     audio.pause();
@@ -609,6 +846,9 @@ export function usePlayer({
     play,
     skip,
     toggle,
+    qualityChanging,
+    prepare,
+    requestedQuality: streamTrack.current?.quality,
     enqueue,
     changeQueue,
     stop,

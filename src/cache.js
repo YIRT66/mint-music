@@ -10,7 +10,8 @@ import {
   deleteData,
   cacheKeys,
 } from "./platform";
-import { sourceOf, paths } from "./core.mjs";
+import { sourceOf, paths, load } from "./core.mjs";
+import { resolveLocalFirst, sitePlaybackRequest } from "./localResolve.mjs";
 import { resolvePath, waitForRetry } from "./network.mjs";
 
 const prefix = "mint-cache-v3:";
@@ -23,7 +24,7 @@ const ram = new Map(),
   pending = new Map(),
   streams = new Map(),
   downloads = new Map();
-const call = (action, id = "") => invoke("audio_cache", { action, id });
+const call = (action, id = "", quality) => invoke("audio_cache", { action, id, quality });
 const key = (name) => prefix + session + ":" + owner + ":" + name;
 const fileKey = (t) => sourceOf(t) + ":" + t.id + ":" + (t.quality ?? "auto");
 const providerVersions = new Map();
@@ -65,6 +66,7 @@ export async function invalidatePlatformLists(provider) {
 
 // 服务端的授权只影响对应音源。先令旧请求失效，再删除该音源的快照。
 export async function invalidateProvider(provider, disconnected = false) {
+  siteCooldown.delete(provider);
   providerVersions.set(provider, (providerVersions.get(provider) || 0) + 1);
   const records = key(providerKey(provider));
   const audio = key(provider + ":");
@@ -285,6 +287,7 @@ const pool = new Map();
 let priority = null;
 
 function cancelResolves(keep) {
+  if (!keep) siteCooldown.clear();
   for (const [id, job] of pool) {
     if (id === keep) continue;
     pool.delete(id);
@@ -341,14 +344,48 @@ export function trackRequest(track) {
   };
 }
 
+export function cachedAudioUrl(url) {
+  return desktop && /^(?:asset:|https?:\/\/asset\.localhost\/)/.test(url);
+}
 export function playbackSource(track, url) {
+  if (cachedAudioUrl(url))
+    return { ...track, cacheHit: true };
   const resolved = streams.get(key(fileKey(track)));
-  return resolved?.url === url && resolved.playbackTrack?.id
-    ? resolved.playbackTrack
-    : track;
+  if (resolved?.url !== url) return track;
+  const row = resolved.playbackTrack?.id ? resolved.playbackTrack : track;
+  return { ...row, localResolved: !!resolved.localResolved, streamQuality: resolved.quality };
 }
 export function invalidateStream(track) {
   streams.delete(key(fileKey(track)));
+}
+const siteCooldown = new Map();
+function resolveTrack(track, force, signal) {
+  const item = trackRequest(track);
+  const { provider } = item;
+  const request = (s) => api(resolvePath, {
+    track: item,
+    ...(force ? { refresh: true } : {}),
+    ...(track.quality ? { quality: track.quality } : {}),
+  }, "POST", s);
+  // 仅官网登录的网易云已在平台层本机处理，不重复发起解析。
+  if (provider === "netease" && usesLocalNetease())
+    return request(signal).then(data => ({ ...data, localResolved: true }));
+  const params = desktop && !force && owner && sitePlaybackRequest(item);
+  if (!params || siteCooldown.get(provider) > Date.now() ||
+      !load("site." + owner + "." + provider, null)?.checkedAt) return request(signal);
+  return resolveLocalFirst(async (s) => {
+    try {
+      const data = await invoke(provider === "qq" ? "qq_resolve" : "netease_request", params);
+      s.throwIfAborted();
+      if (!/^http:\/\/mintstream\.localhost\/[a-f0-9]{32}$/.test(data?.url))
+        throw Error("无效的本机播放地址");
+      return data;
+    } catch (error) {
+      if (!s.aborted && !/权限|试听/.test(String(error)))
+        siteCooldown.set(provider, Date.now() + 20000);
+      throw error;
+    }
+  }, request, signal);
 }
 async function timedStream(track, force = false) {
   const id = key(fileKey(track)),
@@ -363,18 +400,7 @@ async function timedStream(track, force = false) {
       ? Promise.resolve()
       : waitForRetry(30, controller.signal)
   )
-    .then(() =>
-      api(
-        resolvePath,
-        {
-          track: trackRequest(track),
-          ...(force ? { refresh: true } : {}),
-          ...(track.quality ? { quality: track.quality } : {}),
-        },
-        "POST",
-        controller.signal,
-      ),
-    )
+    .then(() => resolveTrack(track, force, controller.signal))
     .then((data) => {
       controller.signal.throwIfAborted();
       if (stamp !== epoch) throw Error("账号已切换");
@@ -382,6 +408,8 @@ async function timedStream(track, force = false) {
       if (streams.size > 64) streams.delete(streams.keys().next().value);
       streams.set(id, {
         url,
+        quality: data.quality,
+        localResolved: data.localResolved,
         playbackTrack: data.playbackTrack,
         expires: Date.now() + 180000,
       });
@@ -401,10 +429,9 @@ export async function playable(track, force = false, signal) {
     desktop &&
     audioEnabled &&
     !shouldSkipAudioCache(track) &&
-    !track.quality &&
     !(sourceOf(track) === "netease" && usesLocalNetease())
   ) {
-    const path = await call(force ? "remove" : "get", track.id).catch(
+    const path = await call(force ? "remove" : "get", track.id, track.quality).catch(
       () => null,
     );
     if (epoch !== stamp) throw Error("账号已切换");
@@ -421,14 +448,14 @@ export function storeAudio(track) {
     !audioEnabled ||
     (sourceOf(track) === "netease" && usesLocalNetease()) ||
     shouldSkipAudioCache(track) ||
-    track.quality ||
     ["local", "bilibili"].includes(sourceOf(track))
   )
     return;
   const k = key(fileKey(track));
+  if (streams.get(k)?.localResolved) return;
   if (downloads.has(k)) return downloads.get(k);
   if (downloads.size >= 2) return;
-  const task = call("fill", track.id)
+  const task = call("fill", track.id, track.quality)
     .catch(() => {})
     .finally(() => {
       if (downloads.get(k) === task) downloads.delete(k);
@@ -436,7 +463,7 @@ export function storeAudio(track) {
   downloads.set(k, task);
   return task;
 }
-export function warmTrack(track, audio = true) {
+export function warmTrack(track, audio = true, intentOnly = false) {
   if (
     !enabled ||
     !track?.id ||
@@ -445,12 +472,12 @@ export function warmTrack(track, audio = true) {
   )
     return;
   const stamp = epoch;
-  lyricText(track).catch(() => {});
+  if (!intentOnly) lyricText(track).catch(() => {});
   // 授权可在内存中提前准备。受限歌曲仍不得写入磁盘。
   if (audio && audioEnabled)
     return playable(track)
       .then(() => {
-        if (epoch === stamp && !priority && !shouldSkipAudioCache(track))
+        if (!intentOnly && epoch === stamp && !priority && !shouldSkipAudioCache(track))
           void storeAudio(track);
       })
       .catch(() => {});

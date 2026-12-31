@@ -24,6 +24,14 @@ fn key(name: &str) -> String {
     name.hash(&mut h);
     format!("{:016x}", h.finish())
 }
+// 自动档沿用已有的缓存，其他音质按请求参数分开。参数不会作为文件路径使用。
+fn track_key(id: &str, quality: &Value) -> String {
+    if quality.is_null() {
+        key(id)
+    } else {
+        key(&format!("{id}\0{quality}"))
+    }
+}
 pub fn session_tag(token: &str) -> String {
     if token.is_empty() {
         String::new()
@@ -37,10 +45,17 @@ impl AudioCache {
             return;
         };
         if token.is_empty()
-            || result["playbackTrack"]["id"].as_str().is_some_and(|actual| actual != id)
-            || !track["quality"].is_null()
+            || result["playbackTrack"]["id"]
+                .as_str()
+                .is_some_and(|actual| actual != id)
+            || (!track["quality"].is_null()
+                && result["playbackTrack"]["quality"] != track["quality"])
             || track["vip"] == true
             || result["vip"] == true
+            || result["playbackTrack"]["vip"] == true
+            || result["cacheable"] == false
+            || result["preview"] == true
+            || !result["freeTrialInfo"].is_null()
             || result["trial"] == true
             || !url.starts_with("https://")
         {
@@ -52,7 +67,11 @@ impl AudioCache {
             drafts.clear()
         }
         drafts.insert(
-            format!("{}-{}", session_tag(token), key(id)),
+            format!(
+                "{}-{}",
+                session_tag(token),
+                track_key(id, &track["quality"])
+            ),
             (url.into(), Instant::now()),
         );
     }
@@ -133,6 +152,7 @@ pub async fn audio_cache(
     cache: State<'_, AudioCache>,
     action: String,
     id: String,
+    quality: Option<Value>,
 ) -> Result<Value, String> {
     if window.label() != "main" {
         return Err("只允许主窗口访问".into());
@@ -159,7 +179,11 @@ pub async fn audio_cache(
     if tag.is_empty() || id.is_empty() || id.len() > 180 {
         return Ok(Value::Null);
     }
-    let stem = format!("{}-{}", tag, key(&id));
+    let stem = format!(
+        "{}-{}",
+        tag,
+        track_key(&id, &quality.unwrap_or(Value::Null))
+    );
     if let Some(path) = locate(&dir, &stem) {
         if action == "remove" {
             let _ = fs::remove_file(path);
@@ -400,6 +424,29 @@ mod tests {
         assert_eq!(trim(&root, 0), 0);
         assert!(locate(&root, "one").is_none());
         fs::remove_dir(root).unwrap();
+    }
+    #[test]
+    fn playback_cache_partitions_quality() {
+        assert_eq!(track_key("one", &Value::Null), key("one"));
+        assert_ne!(track_key("one", &json!(320)), key("one"));
+        assert_ne!(
+            track_key("one", &json!("flac")),
+            track_key("one", &json!(320))
+        );
+        let cache = AudioCache::default();
+        let track = json!({"id":"kg-1","quality":320});
+        cache.remember(
+            "a",
+            &track,
+            &json!({"url":"https://example.org","playbackTrack":{"id":"kg-1"}}),
+        );
+        assert!(cache.drafts.lock().unwrap().is_empty());
+        cache.remember(
+            "a",
+            &track,
+            &json!({"url":"https://example.org","playbackTrack":track}),
+        );
+        assert_eq!(cache.drafts.lock().unwrap().len(), 1);
     }
     #[test]
     fn limits_sources() {

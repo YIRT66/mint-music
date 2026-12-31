@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ArrowUpRight, ExternalLink, RefreshCw } from "lucide-react";
 import { checkNetease } from "./netease";
+import { invalidateProvider } from "./cache";
 import { desktop } from "./platform";
 import { load, save } from "./core.mjs";
 import { useUI } from "./ui";
@@ -41,6 +42,7 @@ export function MusicSite({
   const active = ["checking", "waiting", "ready"].includes(phase);
   const name = sourceLabel(provider);
   function store(value) {
+    if (!value || !load(key, null)) void invalidateProvider(provider);
     if (value) save(key, value);
     else localStorage.removeItem("mint2." + key);
     setSaved(value);

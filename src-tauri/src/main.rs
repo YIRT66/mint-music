@@ -226,6 +226,7 @@ fn main() {
             desktop::open_browser,
             music_site::music_site,
             netease::netease_request,
+            netease::qq_resolve,
             desktop::mini_player,
             desktop::desktop_lyrics,
             tray_mode,

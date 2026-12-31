@@ -1,4 +1,4 @@
-//! 本机登录只在网易云同源 WebView 内使用。只允许音乐功能，不提供任意网址、脚本或请求头入口。
+//! 官网授权只在对应账号的独立 WebView 内使用。页面地址和请求动作均固定。
 use crate::{service::Service, streams::Streams};
 use serde_json::{json, Value};
 use std::{
@@ -7,12 +7,17 @@ use std::{
 };
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 static CREATING: Mutex<()> = Mutex::new(());
-pub fn label(profile: &str) -> String {
-    format!("music-site-data-{profile}")
+pub fn label(profile: &str, provider: &str) -> String {
+    format!("music-site-data-{provider}-{profile}")
 }
-fn webview(app: &AppHandle, profile: &str) -> Result<WebviewWindow, String> {
-    let _lock = CREATING.lock().map_err(|_| "无法初始化网易云")?;
-    let key = label(profile);
+fn webview(app: &AppHandle, profile: &str, provider: &str) -> Result<WebviewWindow, String> {
+    let (origin, title) = match provider {
+        "qq" => ("https://y.qq.com", "薄荷音乐 · QQ 音乐会话"),
+        "netease" => ("https://music.163.com", "薄荷音乐 · 网易云会话"),
+        _ => return Err("不支持的本机音源".into()),
+    };
+    let _lock = CREATING.lock().map_err(|_| "无法初始化本机音源")?;
+    let key = label(profile, provider);
     if let Some(site) = app.get_webview_window(&key) {
         return Ok(site);
     }
@@ -20,23 +25,21 @@ fn webview(app: &AppHandle, profile: &str) -> Result<WebviewWindow, String> {
         .map_err(|_| "用户目录不可用")?
         .join("music-sites")
         .join(profile)
-        .join("netease");
-    std::fs::create_dir_all(&dir).map_err(|_| "网易云本机目录不可用")?;
-    WebviewWindowBuilder::new(
-        app,
-        &key,
-        WebviewUrl::External("https://music.163.com/".parse().unwrap()),
-    )
-    .title("薄荷音乐 · 网易云会话")
-    .visible(false)
-    .focused(false)
-    .skip_taskbar(true)
-    .data_directory(dir)
-    .on_navigation(|url| url.origin().ascii_serialization() == "https://music.163.com")
-    .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
-    .on_download(|_, _| false)
-    .build()
-    .map_err(|_| "网易云本机会话启动失败，请关闭其他版本后重试".into())
+        .join(provider);
+    if !dir.is_dir() {
+        return Err("未在本机登录此音源".into());
+    }
+    WebviewWindowBuilder::new(app, &key, WebviewUrl::External(origin.parse().unwrap()))
+        .title(title)
+        .visible(false)
+        .focused(false)
+        .skip_taskbar(true)
+        .data_directory(dir)
+        .on_navigation(move |url| url.origin().ascii_serialization() == origin)
+        .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+        .on_download(|_, _| false)
+        .build()
+        .map_err(|_| "本机音源会话启动失败，请关闭其他版本后重试".into())
 }
 fn evaluate(view: &WebviewWindow, script: &str) -> Result<Value, String> {
     let (tx, rx) = mpsc::sync_channel(1);
@@ -74,14 +77,18 @@ fn input(action: &str, id: &str, query: &str, page: u32) -> Result<Value, String
     }
     Ok(json!({"action":action,"id":id,"q":query,"page":page}))
 }
-fn run(app: &AppHandle, profile: &str, params: Value) -> Result<Value, String> {
-    let view = webview(app, profile)?;
+fn run(app: &AppHandle, profile: &str, provider: &str, params: Value) -> Result<Value, String> {
+    let view = webview(app, profile, provider)?;
+    let code = if provider == "qq" {
+        include_str!("qq_site.js")
+    } else {
+        include_str!("netease_site.js")
+    };
+    let playback = params["action"] == "resolve";
     let key = format!("mint_{}", uuid::Uuid::new_v4().simple());
     let script = format!(
         "({})('{}',{})",
-        include_str!("netease_site.js")
-            .trim_end()
-            .trim_end_matches(';'),
+        code.trim_end().trim_end_matches(';'),
         key,
         params
     );
@@ -90,18 +97,22 @@ fn run(app: &AppHandle, profile: &str, params: Value) -> Result<Value, String> {
         if evaluate(&view, &script)?.as_bool() == Some(true) {
             break;
         }
-        if ready.elapsed() > Duration::from_secs(10) {
-            let _ = view.destroy();
+        if ready.elapsed() > Duration::from_secs(if playback { 4 } else { 10 }) {
+            if !playback {
+                let _ = view.destroy();
+            }
             return Err("网易云页面未能载入，请检查网络后重试".into());
         }
-        std::thread::sleep(Duration::from_millis(140));
+        std::thread::sleep(Duration::from_millis(if playback { 50 } else { 140 }));
     }
     let poll =
         format!("(()=>{{const v=window['{key}'];if(v)delete window['{key}'];return v||null}})()");
     let start = Instant::now();
     loop {
         std::thread::sleep(Duration::from_millis(
-            if start.elapsed().as_millis() < 800 {
+            if playback && start.elapsed().as_millis() < 1000 {
+                35
+            } else if start.elapsed().as_millis() < 800 {
                 95
             } else {
                 240
@@ -109,6 +120,14 @@ fn run(app: &AppHandle, profile: &str, params: Value) -> Result<Value, String> {
         ));
         let data = evaluate(&view, &poll)?;
         if let Some(error) = data["error"].as_str() {
+            if provider == "qq" {
+                return Err(if error == "rights" {
+                    "QQ 音乐未授予完整播放权限"
+                } else {
+                    "QQ 音乐本机会话不可用"
+                }
+                .into());
+            }
             return Err(match error {
                 "auth" => "网易云登录已失效，请在账号与音源中重新登录网易云",
                 "rights" => "网易云未授予这首歌的完整播放权限",
@@ -168,18 +187,48 @@ pub async fn netease_request(
     }
     let root = app.clone();
     let owner = profile.clone();
-    let result = tauri::async_runtime::spawn_blocking(move || run(&root, &owner, params))
-        .await
-        .map_err(|_| "网易云服务暂时不可用")??;
+    let result =
+        tauri::async_runtime::spawn_blocking(move || run(&root, &owner, "netease", params))
+            .await
+            .map_err(|_| "网易云服务暂时不可用")??;
     if service.profile()? != profile {
         return Err("账号已切换".into());
     }
     if action == "resolve" {
         let uri = result["url"].as_str().ok_or("网易云未提供播放地址")?;
         let handle = app.state::<Streams>().add(uri, "netease")?;
-        return Ok(json!({"url":handle}));
+        return Ok(json!({"url":handle,"quality":result["quality"]}));
     }
     Ok(result)
+}
+#[tauri::command]
+pub async fn qq_resolve(
+    app: AppHandle,
+    window: WebviewWindow,
+    service: tauri::State<'_, Service>,
+    id: String,
+) -> Result<Value, String> {
+    let profile = service.profile()?;
+    if window.label() != "main"
+        || profile == "guest"
+        || id.is_empty()
+        || id.len() > 32
+        || !id.bytes().all(|v| v.is_ascii_alphanumeric())
+    {
+        return Err("无效的 QQ 音乐请求".into());
+    }
+    let root = app.clone();
+    let owner = profile.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        run(&root, &owner, "qq", json!({"id":id,"action":"resolve"}))
+    })
+    .await
+    .map_err(|_| "QQ 音乐本机播放暂不可用")??;
+    if service.profile()? != profile {
+        return Err("账号已切换".into());
+    }
+    let uri = result["url"].as_str().ok_or("QQ 音乐未提供播放地址")?;
+    Ok(json!({"url":app.state::<Streams>().add(uri, "qq")?}))
 }
 #[cfg(test)]
 mod tests {

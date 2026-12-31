@@ -82,6 +82,10 @@ export function CacheSettings({ notify }) {
     <section>
       <h2 data-section="cache">{t("缓存管理", "Cache")}</h2>
       <Toggle
+        field="preferLocalAudio"
+        label={t("自动音质优先播放已导入的同版本歌曲", "Prefer matching local files on Auto")}
+      />
+      <Toggle
         field="preloadAudio"
         label={t("缓存可用的歌曲音频", "Cache eligible audio")}
       />

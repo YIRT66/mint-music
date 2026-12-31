@@ -7,7 +7,7 @@ const keywords = {
   desktop: "多开 单实例 关闭 最小化 托盘 开机启动 任务栏 窗口捕捉 小窗 音乐条 置顶 透明 手势 后台 single instance window taskbar capture gesture mini",
   lyrics: "桌面歌词 悬浮 字体 颜色 高亮 逐字 锁定 透明度 穿透 行数 对齐 翻译 位置 大小 字号 desktop lyrics overlay size font align opacity color",
   account: "密码 重置 找回 账号管理 登入 登录 登出 退出 关联 音源 网易云 音乐平台 QQ 酷狗 概念版 汽水 波点 扫码 导入喜欢 收藏 歌单 account sign in logout password reset connect service qr netease kugou qishui bodian",
-  cache: "空间 占用 上限 清理 清除 缓存 预加载 预取 歌曲 图片 封面墙 内存 storage space clear memory prefetch",
+  cache: "空间 占用 上限 清理 清除 缓存 预加载 预取 歌曲 图片 封面墙 内存 本地优先 同版本 自动音质 storage space clear memory prefetch local files",
   keys: "按键 键盘 全局 自定义 绑定 组合键 媒体键 加速 减速 快进 音量 倍速 热键 hotkeys keyboard bind volume speed",
   language: "简体中文 英语 英文 中英文 中文 English Chinese locale",
   plugins: "扩展 安装 卸载 禁用 权限 目录 extension install permissions",

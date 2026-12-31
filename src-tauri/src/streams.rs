@@ -31,6 +31,8 @@ pub(crate) fn valid_media(url: &Url, kind: &str) -> bool {
         && url.domain().is_some_and(|h| {
             if kind == "netease" {
                 h.ends_with(".music.126.net") || h.ends_with(".music.163.com")
+            } else if kind == "qq" {
+                h.ends_with(".qqmusic.qq.com") || h.ends_with(".music.tc.qq.com")
             } else if kind == "cloud" {
                 h.contains('.') && !h.ends_with(".localhost") && !h.ends_with(".local")
             } else {
@@ -86,13 +88,13 @@ impl Streams {
         self.entries
             .lock()
             .unwrap()
-            .retain(|_, g| !matches!(g.kind, "cloud" | "netease"));
+            .retain(|_, g| !matches!(g.kind, "cloud" | "netease" | "qq"));
     }
-    pub fn clear_netease(&self) {
+    pub fn clear_site(&self, provider: &str) {
         self.entries
             .lock()
             .unwrap()
-            .retain(|_, g| g.kind != "netease");
+            .retain(|_, g| g.kind != provider);
     }
 }
 fn byte_range(s: &str) -> Option<(u64, u64)> {
@@ -199,6 +201,8 @@ async fn segment(
             .header("Accept-Encoding", "identity");
         if grant.kind == "netease" {
             call = call.header("Referer", "https://music.163.com/");
+        } else if grant.kind == "qq" {
+            call = call.header("Referer", "https://y.qq.com/");
         } else if grant.kind != "cloud" {
             call = call.header("Referer", "https://www.bilibili.com/");
         }
@@ -307,6 +311,14 @@ mod tests {
     }
     #[test]
     fn ranges_and_origins() {
+        assert!(valid_media(
+            &Url::parse("https://isure.stream.qqmusic.qq.com/a").unwrap(),
+            "qq"
+        ));
+        assert!(!valid_media(
+            &Url::parse("https://isure.stream.qqmusic.qq.com.invalid/a").unwrap(),
+            "qq"
+        ));
         assert!(valid_media(
             &Url::parse("https://m10.music.126.net/test").unwrap(),
             "netease"
